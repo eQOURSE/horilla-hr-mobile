@@ -11,10 +11,10 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:horilla_mobile/core/api/api_failure.dart';
-import 'package:horilla_mobile/core/api/error_interceptor.dart';
-import 'package:horilla_mobile/features/requests/data/request_models.dart';
-import 'package:horilla_mobile/features/requests/data/requests_api.dart';
+import 'package:eqourse_work/core/api/api_failure.dart';
+import 'package:eqourse_work/core/api/error_interceptor.dart';
+import 'package:eqourse_work/features/requests/data/request_models.dart';
+import 'package:eqourse_work/features/requests/data/requests_api.dart';
 
 /// Answers each (method, path) with a canned status and JSON body.
 class _Stub implements HttpClientAdapter {

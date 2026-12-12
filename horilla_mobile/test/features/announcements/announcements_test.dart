@@ -10,10 +10,10 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:horilla_mobile/core/api/api_failure.dart';
-import 'package:horilla_mobile/core/api/error_interceptor.dart';
-import 'package:horilla_mobile/features/announcements/data/announcement_models.dart';
-import 'package:horilla_mobile/features/announcements/data/announcements_api.dart';
+import 'package:eqourse_work/core/api/api_failure.dart';
+import 'package:eqourse_work/core/api/error_interceptor.dart';
+import 'package:eqourse_work/features/announcements/data/announcement_models.dart';
+import 'package:eqourse_work/features/announcements/data/announcements_api.dart';
 
 class _Stub implements HttpClientAdapter {
   _Stub(this.routes);

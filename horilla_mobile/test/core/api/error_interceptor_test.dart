@@ -5,8 +5,8 @@ library;
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:horilla_mobile/core/api/api_failure.dart';
-import 'package:horilla_mobile/core/api/error_interceptor.dart';
+import 'package:eqourse_work/core/api/api_failure.dart';
+import 'package:eqourse_work/core/api/error_interceptor.dart';
 
 final _interceptor = ErrorInterceptor();
 

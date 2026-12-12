@@ -12,13 +12,13 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:horilla_mobile/core/api/api_client.dart';
-import 'package:horilla_mobile/core/api/api_failure.dart';
-import 'package:horilla_mobile/core/auth/session.dart';
-import 'package:horilla_mobile/core/auth/token_store.dart';
-import 'package:horilla_mobile/features/home/data/home_models.dart';
-import 'package:horilla_mobile/features/punch/data/location_service.dart';
-import 'package:horilla_mobile/features/punch/data/punch_controller.dart';
+import 'package:eqourse_work/core/api/api_client.dart';
+import 'package:eqourse_work/core/api/api_failure.dart';
+import 'package:eqourse_work/core/auth/session.dart';
+import 'package:eqourse_work/core/auth/token_store.dart';
+import 'package:eqourse_work/features/home/data/home_models.dart';
+import 'package:eqourse_work/features/punch/data/location_service.dart';
+import 'package:eqourse_work/features/punch/data/punch_controller.dart';
 
 class FakeLocation implements LocationService {
   FakeLocation.at(this._coordinates) : _failure = null;
@@ -62,7 +62,12 @@ void main() {
   test('inside the fence, the punch is allowed', () async {
     final preparation = await prepare(
       location: FakeLocation.at(
-        Coordinates(latitude: 25.14402, longitude: 75.84506, accuracy: 9, capturedAt: DateTime.now().toUtc()),
+        Coordinates(
+          latitude: 25.14402,
+          longitude: 75.84506,
+          accuracy: 9,
+          capturedAt: DateTime.now().toUtc(),
+        ),
       ),
     );
 
@@ -71,41 +76,62 @@ void main() {
     expect(preparation.fence!.isInside, isTrue);
   });
 
-  test('outside the fence is shown while the server decides onsite versus WFH', () async {
-    final preparation = await prepare(
-      location: FakeLocation.at(
-        Coordinates(latitude: 9.9312, longitude: 76.2673, accuracy: 9, capturedAt: DateTime.now().toUtc()),
-      ),
-    );
+  test(
+    'outside the fence is shown while the server decides onsite versus WFH',
+    () async {
+      final preparation = await prepare(
+        location: FakeLocation.at(
+          Coordinates(
+            latitude: 9.9312,
+            longitude: 76.2673,
+            accuracy: 9,
+            capturedAt: DateTime.now().toUtc(),
+          ),
+        ),
+      );
 
-    expect(preparation.canSubmit, isTrue);
-    expect(preparation.blockedReason, contains('Estimated distance'));
-  });
+      expect(preparation.canSubmit, isTrue);
+      expect(preparation.blockedReason, contains('Estimated distance'));
+    },
+  );
 
   test('the refusal says which way the punch was going', () async {
     final out = await prepare(
       location: FakeLocation.at(
-        Coordinates(latitude: 9.9312, longitude: 76.2673, accuracy: 9, capturedAt: DateTime.now().toUtc()),
+        Coordinates(
+          latitude: 9.9312,
+          longitude: 76.2673,
+          accuracy: 9,
+          capturedAt: DateTime.now().toUtc(),
+        ),
       ),
       isClockingIn: false,
     );
     expect(out.blockedReason, contains('Approved WFH'));
   });
 
-  test('no fence configured still requests fresh evidence for every punch', () async {
-    final location = FakeLocation.at(
-      Coordinates(latitude: 0, longitude: 0, accuracy: 9, capturedAt: DateTime.now().toUtc()),
-    );
+  test(
+    'no fence configured still requests fresh evidence for every punch',
+    () async {
+      final location = FakeLocation.at(
+        Coordinates(
+          latitude: 0,
+          longitude: 0,
+          accuracy: 9,
+          capturedAt: DateTime.now().toUtc(),
+        ),
+      );
 
-    final preparation = await prepare(
-      location: location,
-      geofence: const GeofenceState(enabled: false),
-    );
+      final preparation = await prepare(
+        location: location,
+        geofence: const GeofenceState(enabled: false),
+      );
 
-    expect(location.calls, 1);
-    expect(preparation.canSubmit, isTrue);
-    expect(preparation.coordinates, isNotNull);
-  });
+      expect(location.calls, 1);
+      expect(preparation.canSubmit, isTrue);
+      expect(preparation.coordinates, isNotNull);
+    },
+  );
 
   group('location failures each block, with their own words', () {
     test('permission denied can be retried', () async {
@@ -175,7 +201,12 @@ void main() {
     // A misconfigured radius must not become a fence nobody can be inside.
     final preparation = await prepare(
       location: FakeLocation.at(
-        Coordinates(latitude: 12.9716, longitude: 77.5946, accuracy: 9, capturedAt: DateTime.now().toUtc()),
+        Coordinates(
+          latitude: 12.9716,
+          longitude: 77.5946,
+          accuracy: 9,
+          capturedAt: DateTime.now().toUtc(),
+        ),
       ),
       geofence: const GeofenceState(
         enabled: true,
@@ -196,7 +227,12 @@ void main() {
 
     await container
         .read(punchControllerProvider)
-        .submit(PunchPreparation(isClockingIn: false, faceImage: Uint8List.fromList([1])));
+        .submit(
+          PunchPreparation(
+            isClockingIn: false,
+            faceImage: Uint8List.fromList([1]),
+          ),
+        );
 
     expect(adapter.clockOuts, 1);
   });
@@ -212,7 +248,12 @@ void main() {
     expect(
       () => container
           .read(punchControllerProvider)
-          .submit(PunchPreparation(isClockingIn: true, faceImage: Uint8List.fromList([1]))),
+          .submit(
+            PunchPreparation(
+              isClockingIn: true,
+              faceImage: Uint8List.fromList([1]),
+            ),
+          ),
       throwsA(
         isA<ApiUnknown>().having(
           (e) => e.message,
@@ -224,20 +265,19 @@ void main() {
   });
 
   test('a wrong face is rejected by the server for a check-out', () async {
-    final adapter = _ScriptedAdapter(
-      clockedInAfter: true,
-      faceMismatch: true,
-    );
+    final adapter = _ScriptedAdapter(clockedInAfter: true, faceMismatch: true);
     final container = _submitContainer(adapter);
     addTearDown(container.dispose);
 
     expect(
-      () => container.read(punchControllerProvider).submit(
-        PunchPreparation(
-          isClockingIn: false,
-          faceImage: Uint8List.fromList([1, 2, 3]),
-        ),
-      ),
+      () => container
+          .read(punchControllerProvider)
+          .submit(
+            PunchPreparation(
+              isClockingIn: false,
+              faceImage: Uint8List.fromList([1, 2, 3]),
+            ),
+          ),
       throwsA(
         isA<ApiUnknown>().having(
           (e) => e.message,
@@ -257,7 +297,12 @@ void main() {
     expect(
       () => container
           .read(punchControllerProvider)
-          .submit(PunchPreparation(isClockingIn: false, faceImage: Uint8List.fromList([1]))),
+          .submit(
+            PunchPreparation(
+              isClockingIn: false,
+              faceImage: Uint8List.fromList([1]),
+            ),
+          ),
       throwsA(
         isA<ApiUnknown>().having(
           (e) => e.message,

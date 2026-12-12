@@ -8,13 +8,13 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:horilla_mobile/core/api/api_failure.dart';
-import 'package:horilla_mobile/core/theme/app_theme.dart';
-import 'package:horilla_mobile/features/leave/data/leave_api.dart';
-import 'package:horilla_mobile/features/leave/data/leave_models.dart';
-import 'package:horilla_mobile/features/leave/ui/leave_screen.dart';
-import 'package:horilla_mobile/l10n/app_localizations.dart';
-import 'package:horilla_mobile/shared/widgets/app_card.dart';
+import 'package:eqourse_work/core/api/api_failure.dart';
+import 'package:eqourse_work/core/theme/app_theme.dart';
+import 'package:eqourse_work/features/leave/data/leave_api.dart';
+import 'package:eqourse_work/features/leave/data/leave_models.dart';
+import 'package:eqourse_work/features/leave/ui/leave_screen.dart';
+import 'package:eqourse_work/l10n/app_localizations.dart';
+import 'package:eqourse_work/shared/widgets/app_card.dart';
 
 LeaveOverview sample({
   List<LeaveBalance>? balances,

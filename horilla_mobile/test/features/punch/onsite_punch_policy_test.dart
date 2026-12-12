@@ -1,5 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:horilla_mobile/features/punch/data/geofence.dart';
+import 'package:eqourse_work/features/punch/data/geofence.dart';
 
 void main() {
   for (final action in ['check-in', 'check-out']) {
@@ -35,10 +36,11 @@ void main() {
       });
 
       test('wrong face fails even with valid onsite GPS', () {
-        const faceMatch = false;
+        final faceMatch = ValueNotifier(false);
+        addTearDown(faceMatch.dispose);
 
         expect(
-          faceMatch &&
+          faceMatch.value &&
               isWithinAccuracyBoundary(distanceFromOffice: 75, accuracy: 25),
           isFalse,
         );

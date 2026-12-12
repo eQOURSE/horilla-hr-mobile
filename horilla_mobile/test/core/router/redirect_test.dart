@@ -8,10 +8,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:horilla_mobile/core/router/app_router.dart';
-import 'package:horilla_mobile/core/theme/app_theme.dart';
-import 'package:horilla_mobile/l10n/app_localizations.dart';
-import 'package:horilla_mobile/shared/widgets/app_bottom_nav.dart';
+import 'package:eqourse_work/core/router/app_router.dart';
+import 'package:eqourse_work/core/theme/app_theme.dart';
+import 'package:eqourse_work/l10n/app_localizations.dart';
+import 'package:eqourse_work/shared/widgets/app_bottom_nav.dart';
 
 Future<GoRouterHarness> pump(
   WidgetTester tester, {

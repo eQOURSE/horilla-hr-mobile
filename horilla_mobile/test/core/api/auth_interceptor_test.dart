@@ -5,8 +5,8 @@ library;
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:horilla_mobile/core/api/auth_interceptor.dart';
-import 'package:horilla_mobile/core/auth/token_store.dart';
+import 'package:eqourse_work/core/api/auth_interceptor.dart';
+import 'package:eqourse_work/core/auth/token_store.dart';
 
 /// An in-memory TokenStore. The real one talks to the Keychain, which is not
 /// available in a headless test and is not what these tests are about.

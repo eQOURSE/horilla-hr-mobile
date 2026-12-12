@@ -2,7 +2,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:horilla_mobile/features/team/data/team_models.dart';
+import 'package:eqourse_work/features/team/data/team_models.dart';
 
 // A Wednesday, so the week runs Mon 21 Sep -- Fri 25 Sep.
 final today = DateTime(2026, 9, 23, 10);

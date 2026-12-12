@@ -6,8 +6,6 @@
 /// injected.
 library;
 
-import 'dart:typed_data';
-
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -105,7 +103,9 @@ class PunchController {
   /// Sends the punch, then drops the screens whose data it just changed.
   Future<void> submit(PunchPreparation preparation) async {
     if (preparation.faceImage == null || preparation.faceImage!.isEmpty) {
-      throw const ApiUnknown('Camera evidence is required. Take and submit a face photo first.');
+      throw const ApiUnknown(
+        'Camera evidence is required. Take and submit a face photo first.',
+      );
     }
     final dio = _ref.read(apiClientProvider).dio;
     final path = preparation.isClockingIn
@@ -120,7 +120,8 @@ class PunchController {
             'latitude': preparation.coordinates!.latitude,
             'longitude': preparation.coordinates!.longitude,
             'accuracy': preparation.coordinates!.accuracy,
-            'location_timestamp': preparation.coordinates!.capturedAt?.millisecondsSinceEpoch,
+            'location_timestamp':
+                preparation.coordinates!.capturedAt?.millisecondsSinceEpoch,
           },
           'face_image': MultipartFile.fromBytes(
             preparation.faceImage ?? Uint8List(0),

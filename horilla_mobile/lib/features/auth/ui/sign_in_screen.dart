@@ -23,8 +23,9 @@ const String kDefaultHost = 'https://work.eqourse.com';
 /// ID, supplied at build time so it is not hard-coded into the repository.
 /// The Android OAuth client ID and release SHA-1 are registered in Google
 /// Cloud; they are not the value used as the server audience.
-const String kGoogleServerClientId =
-    String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
+const String kGoogleServerClientId = String.fromEnvironment(
+  'GOOGLE_SERVER_CLIENT_ID',
+);
 
 class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({super.key, this.onSignedIn});
@@ -129,13 +130,19 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   }
 
   Future<void> _signInWithGoogle() async {
-    setState(() { _busy = true; _formError = null; _hostError = null; });
+    setState(() {
+      _busy = true;
+      _formError = null;
+      _hostError = null;
+    });
     try {
       if (kGoogleServerClientId.isEmpty) {
-        throw const ApiUnknown(
-          'Google sign-in is not configured for this build. '
-          'Use the eQOURSE Web OAuth client ID when building the app.',
-        );
+        {
+          throw const ApiUnknown(
+            'Google sign-in is not configured for this build. '
+            'Use the eQOURSE Web OAuth client ID when building the app.',
+          );
+        }
       }
       final account = await GoogleSignIn(
         scopes: const ['email'],
@@ -143,8 +150,14 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       ).signIn();
       if (account == null) return;
       final token = (await account.authentication).idToken;
-      if (token == null || token.isEmpty) throw const ApiUnknown('Google did not return a verifiable sign-in token.');
-      await ref.read(sessionProvider.notifier).signInWithGoogle(rawHost: _host.text, idToken: token);
+      if (token == null || token.isEmpty) {
+        throw const ApiUnknown(
+          'Google did not return a verifiable sign-in token.',
+        );
+      }
+      await ref
+          .read(sessionProvider.notifier)
+          .signInWithGoogle(rawHost: _host.text, idToken: token);
       if (mounted) widget.onSignedIn?.call();
     } on ApiFailure catch (failure) {
       if (mounted) setState(() => _formError = failure.message);
