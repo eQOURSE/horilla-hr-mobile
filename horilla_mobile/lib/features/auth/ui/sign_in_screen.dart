@@ -137,10 +137,12 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     });
     try {
       if (kGoogleServerClientId.isEmpty) {
-        throw const ApiUnknown(
-          'Google sign-in is not configured for this build. '
-          'Use the eQOURSE Web OAuth client ID when building the app.',
-        );
+        {
+          throw const ApiUnknown(
+            'Google sign-in is not configured for this build. '
+            'Use the eQOURSE Web OAuth client ID when building the app.',
+          );
+        }
       }
       final account = await GoogleSignIn(
         scopes: const ['email'],
@@ -148,10 +150,11 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       ).signIn();
       if (account == null) return;
       final token = (await account.authentication).idToken;
-      if (token == null || token.isEmpty)
+      if (token == null || token.isEmpty) {
         throw const ApiUnknown(
           'Google did not return a verifiable sign-in token.',
         );
+      }
       await ref
           .read(sessionProvider.notifier)
           .signInWithGoogle(rawHost: _host.text, idToken: token);

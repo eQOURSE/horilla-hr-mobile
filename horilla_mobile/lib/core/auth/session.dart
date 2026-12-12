@@ -88,10 +88,12 @@ class SessionController extends Notifier<Session?> {
     // correct; the server simply cannot support the app. Nothing is stored,
     // so this leaves no half-session behind.
     if (!result.hasMobileApi) {
-      throw const ApiIncompatibleServer(
-        'Signed in, but this eQOURSE Work server is missing the mobile API. '
-        'It needs updating before the app can use it.',
-      );
+      {
+        throw const ApiIncompatibleServer(
+          'Signed in, but this eQOURSE Work server is missing the mobile API. '
+          'It needs updating before the app can use it.',
+        );
+      }
     }
 
     await ref
@@ -127,10 +129,11 @@ class SessionController extends Notifier<Session?> {
     final api = ref.read(authApiProvider);
     await api.probe(host);
     final result = await api.signInWithGoogle(host: host, idToken: idToken);
-    if (!result.hasMobileApi)
+    if (!result.hasMobileApi) {
       throw const ApiIncompatibleServer(
         'Signed in, but this eQOURSE Work server is missing the mobile API. It needs updating before the app can use it.',
       );
+    }
     await ref
         .read(tokenStoreProvider)
         .write(

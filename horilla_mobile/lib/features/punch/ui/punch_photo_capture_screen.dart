@@ -50,8 +50,9 @@ class _PunchPhotoCaptureScreenState extends State<PunchPhotoCaptureScreen> {
     });
     try {
       final cameras = await availableCameras();
-      if (cameras.isEmpty)
+      if (cameras.isEmpty) {
         throw StateError('No usable camera was found on this device.');
+      }
       final camera = cameras.firstWhere(
         (item) => item.lensDirection == CameraLensDirection.front,
         orElse: () => cameras.first,
@@ -69,19 +70,21 @@ class _PunchPhotoCaptureScreenState extends State<PunchPhotoCaptureScreen> {
       );
       if (mounted) setState(() => _initializing = false);
     } on CameraException catch (error) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _initializing = false;
           _error = error.code == 'CameraAccessDenied'
               ? 'Camera permission was denied. Allow camera access and retry.'
               : 'Camera could not be started. Retry.';
         });
+      }
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _initializing = false;
           _error = error.toString().replaceFirst('Bad state: ', '');
         });
+      }
     }
   }
 
@@ -91,8 +94,9 @@ class _PunchPhotoCaptureScreenState extends State<PunchPhotoCaptureScreen> {
     if (camera == null ||
         !camera.value.isInitialized ||
         detector == null ||
-        _checking)
+        _checking) {
       return;
+    }
     setState(() {
       _checking = true;
       _error = null;
@@ -109,17 +113,19 @@ class _PunchPhotoCaptureScreenState extends State<PunchPhotoCaptureScreen> {
               : 'More than one face was found. Keep only the employee in frame and retake the photo.',
         );
       }
-      if (mounted)
+      if (mounted) {
         setState(() {
           _photo = photo;
           _checking = false;
         });
+      }
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _checking = false;
           _error = error.toString().replaceFirst('Bad state: ', '');
         });
+      }
     }
   }
 
