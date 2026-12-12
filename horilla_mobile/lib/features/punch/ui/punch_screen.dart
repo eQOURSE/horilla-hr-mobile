@@ -78,18 +78,22 @@ class _PunchScreenState extends ConsumerState<PunchScreen> {
   }
 
   Future<void> _confirmThenSubmit() async {
-    final photo = await context.push<PunchPhotoCaptureResult>('/punch/face-check');
+    final photo = await context.push<PunchPhotoCaptureResult>(
+      '/punch/face-check',
+    );
     if (photo == null || !mounted) return;
     final preparation = _preparation;
     if (preparation == null) return;
-    setState(() => _preparation = PunchPreparation(
-      isClockingIn: preparation.isClockingIn,
-      coordinates: preparation.coordinates,
-      fence: preparation.fence,
-      locationFailure: preparation.locationFailure,
-      faceImage: photo.jpegBytes,
-      faceCapturedAt: photo.capturedAt,
-    ));
+    setState(
+      () => _preparation = PunchPreparation(
+        isClockingIn: preparation.isClockingIn,
+        coordinates: preparation.coordinates,
+        fence: preparation.fence,
+        locationFailure: preparation.locationFailure,
+        faceImage: photo.jpegBytes,
+        faceCapturedAt: photo.capturedAt,
+      ),
+    );
     await _submit();
   }
 
