@@ -99,6 +99,7 @@ class ApprovalsController extends AsyncNotifier<ApprovalInbox> {
             "Couldn't ${approve ? 'approve' : 'reject'} "
             '${_possessive(item.name)} ${item.kind.label.toLowerCase()}: '
             '${failure.message}',
+            tone: ToastTone.error,
           );
     }
   }

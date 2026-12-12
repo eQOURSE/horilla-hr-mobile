@@ -9,6 +9,67 @@ import '../../../shared/widgets/app_primitives.dart';
 import '../../../shared/widgets/pressable.dart';
 import '../data/home_models.dart';
 
+/// Notice banner shown on Home when attendance is paused or permanent WFH
+/// is active for the signed-in employee.
+class HomeStatusBanner extends StatelessWidget {
+  const HomeStatusBanner({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.warning = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool warning;
+
+  @override
+  Widget build(BuildContext context) {
+    final background = warning ? AppColors.warningBg : AppColors.infoBg;
+    final border = warning ? AppColors.warningBorder : AppColors.infoBorder;
+    final ink = warning ? AppColors.warningInk : AppColors.infoInk;
+
+    return AppCard(
+      background: background,
+      borderColor: border,
+      shadow: false,
+      radius: 18,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.x14,
+        vertical: AppSpace.x12,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(icon, size: 18, color: ink),
+          ),
+          const SizedBox(width: AppSpace.x10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: AppText.cardTitle.copyWith(color: ink, fontSize: 13),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: AppText.meta.copyWith(color: ink, height: 1.35),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// The conditional band under the punch hero.
 ///
 /// One band, never two: the design shows a single call to action per person,

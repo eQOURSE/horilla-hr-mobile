@@ -1,7 +1,4 @@
-/// Recording the one reference photo the facedetection app stores per
-/// employee. See facedetection_api.dart for what this does and does not
-/// enable server-side -- there is no matching, only this single stored
-/// image, upserted every time this screen is used again.
+/// Capture and review the reference photo used to match attendance punches.
 library;
 
 import 'dart:io';
@@ -15,15 +12,22 @@ import 'package:go_router/go_router.dart';
 import '../../../core/api/api_failure.dart';
 import '../../../core/auth/session.dart';
 import '../../../core/theme/tokens.dart';
+import '../../../shared/utils/external_links.dart';
 import '../../../shared/widgets/app_button.dart';
+import '../../../shared/widgets/app_card.dart';
+import '../../../shared/widgets/app_primitives.dart';
 import '../../../shared/widgets/app_top_bar.dart';
+import '../../../shared/widgets/biometric_frame.dart';
+import '../../../shared/widgets/pressable.dart';
 import '../../../shared/widgets/toast.dart';
 import '../data/facedetection_api.dart';
 
-enum _Status { initializing, ready, denied, unavailable, reviewing }
+enum _Status { consent, initializing, ready, denied, unavailable, reviewing }
 
 class FaceEnrolmentScreen extends ConsumerStatefulWidget {
-  const FaceEnrolmentScreen({super.key});
+  const FaceEnrolmentScreen({super.key, this.onSaved});
+
+  final VoidCallback? onSaved;
 
   @override
   ConsumerState<FaceEnrolmentScreen> createState() =>
@@ -32,14 +36,18 @@ class FaceEnrolmentScreen extends ConsumerStatefulWidget {
 
 class _FaceEnrolmentScreenState extends ConsumerState<FaceEnrolmentScreen> {
   CameraController? _controller;
-  _Status _status = _Status.initializing;
+  _Status _status = _Status.consent;
+  bool _agreed = false;
   Uint8List? _captured;
   bool _uploading = false;
   String? _error;
 
-  @override
-  void initState() {
-    super.initState();
+  void _acceptConsent() {
+    if (!_agreed) return;
+    setState(() {
+      _error = null;
+      _status = _Status.initializing;
+    });
     _init();
   }
 
@@ -117,7 +125,13 @@ class _FaceEnrolmentScreenState extends ConsumerState<FaceEnrolmentScreen> {
           .read(facedetectionApiProvider)
           .uploadReference(session.host, bytes);
       ref.read(toastProvider.notifier).show('Reference photo saved');
-      if (mounted) context.pop(true);
+      if (!mounted) return;
+      final onSaved = widget.onSaved;
+      if (onSaved == null) {
+        context.pop(true);
+      } else {
+        onSaved();
+      }
     } on ApiFailure catch (failure) {
       if (mounted) setState(() => _error = failure.message);
     } finally {
@@ -137,7 +151,10 @@ class _FaceEnrolmentScreenState extends ConsumerState<FaceEnrolmentScreen> {
       backgroundColor: AppColors.bg,
       body: Column(
         children: [
-          AppTopBar(title: 'Face ID enrolment', onBack: () => context.pop()),
+          AppTopBar(
+            title: 'Attendance photo',
+            onBack: widget.onSaved == null ? () => context.pop() : null,
+          ),
           Expanded(child: _body()),
         ],
       ),
@@ -146,6 +163,8 @@ class _FaceEnrolmentScreenState extends ConsumerState<FaceEnrolmentScreen> {
 
   Widget _body() {
     switch (_status) {
+      case _Status.consent:
+        return _consentView();
       case _Status.initializing:
         return const Center(child: CircularProgressIndicator());
       case _Status.ready:
@@ -153,22 +172,28 @@ class _FaceEnrolmentScreenState extends ConsumerState<FaceEnrolmentScreen> {
         return Column(
           children: [
             Padding(
-              padding: const EdgeInsets.all(AppSpace.x20),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.x20,
+                AppSpace.x10,
+                AppSpace.x20,
+                AppSpace.x12,
+              ),
               child: Text(
-                'This photo is stored for HR review and is not used to '
-                'verify your identity automatically.',
+                'Look straight at the camera in good light. Make sure you’re '
+                'the only person in the photo. This photo will be uploaded '
+                'and stored on the server to match your face at check-in and '
+                'check-out.',
                 textAlign: TextAlign.center,
                 style: AppText.meta,
               ),
             ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.x20),
-                child: AspectRatio(
-                  aspectRatio: 1,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadii.card),
-                    child: CameraPreview(controller),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.x16),
+                child: Center(
+                  child: BiometricFrame(
+                    captured: false,
+                    child: BiometricCameraPreview(controller: controller),
                   ),
                 ),
               ),
@@ -182,9 +207,12 @@ class _FaceEnrolmentScreenState extends ConsumerState<FaceEnrolmentScreen> {
                   style: AppText.body.copyWith(color: AppColors.danger),
                 ),
               ),
-            Padding(
-              padding: const EdgeInsets.all(AppSpace.x20),
-              child: AppButton(label: 'Take photo', onPressed: _capture),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpace.x20),
+                child: AppButton(label: 'Take photo', onPressed: _capture),
+              ),
             ),
           ],
         );
@@ -194,10 +222,9 @@ class _FaceEnrolmentScreenState extends ConsumerState<FaceEnrolmentScreen> {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(AppSpace.x20),
-                child: AspectRatio(
-                  aspectRatio: 1,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadii.card),
+                child: Center(
+                  child: BiometricFrame(
+                    captured: true,
                     child: Image.memory(_captured!, fit: BoxFit.cover),
                   ),
                 ),
@@ -212,25 +239,28 @@ class _FaceEnrolmentScreenState extends ConsumerState<FaceEnrolmentScreen> {
                   style: AppText.body.copyWith(color: AppColors.danger),
                 ),
               ),
-            Padding(
-              padding: const EdgeInsets.all(AppSpace.x20),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: AppButton(
-                      label: 'Retake',
-                      tone: AppButtonTone.quiet,
-                      onPressed: _uploading ? null : _retake,
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpace.x20),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: AppButton(
+                        label: 'Retake',
+                        tone: AppButtonTone.quiet,
+                        onPressed: _uploading ? null : _retake,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: AppSpace.x12),
-                  Expanded(
-                    child: AppButton(
-                      label: _uploading ? 'Saving…' : 'Use this photo',
-                      onPressed: _uploading ? null : _confirm,
+                    const SizedBox(width: AppSpace.x12),
+                    Expanded(
+                      child: AppButton(
+                        label: _uploading ? 'Saving…' : 'Use this photo',
+                        onPressed: _uploading ? null : _confirm,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],
@@ -245,11 +275,150 @@ class _FaceEnrolmentScreenState extends ConsumerState<FaceEnrolmentScreen> {
     }
   }
 
+  Widget _consentView() {
+    return Column(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpace.screen),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppCard(
+                  padding: const EdgeInsets.all(AppSpace.x18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const EyebrowLabel('How your photo is used'),
+                      const SizedBox(height: AppSpace.x10),
+                      Text(
+                        'Before taking your photo',
+                        style: AppText.appBarTitle.copyWith(
+                          fontSize: 18,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpace.x8),
+                      Text(
+                        'Your reference photo will be uploaded over HTTPS and '
+                        'stored on the server for attendance face matching when '
+                        'you check in and check out. Live check-in and '
+                        'check-out photos are compared against this saved photo '
+                        'and are not stored.',
+                        style: AppText.body.copyWith(color: AppColors.ink2),
+                      ),
+                      const SizedBox(height: AppSpace.x12),
+                      Semantics(
+                        button: true,
+                        label: 'Read Privacy Policy',
+                        excludeSemantics: true,
+                        child: Pressable(
+                          onTap: () async {
+                            final opened = await openPrivacyPolicy();
+                            if (!opened && mounted) {
+                              ref
+                                  .read(toastProvider.notifier)
+                                  .show('Could not open Privacy Policy.');
+                            }
+                          },
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minHeight: kMinHitTarget,
+                            ),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                'Read Privacy Policy',
+                                style: AppText.meta.copyWith(
+                                  color: AppColors.brandStrong,
+                                  fontWeight: FontWeight.w600,
+                                  decoration: TextDecoration.underline,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpace.x14),
+                AppCard(
+                  padding: EdgeInsets.zero,
+                  child: Semantics(
+                    checked: _agreed,
+                    label:
+                        'I agree to upload and store my photo on the server for '
+                        'attendance face matching.',
+                    child: Pressable(
+                      onTap: () => setState(() => _agreed = !_agreed),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpace.x14,
+                          vertical: AppSpace.x12,
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Checkbox(
+                              value: _agreed,
+                              activeColor: AppColors.brandStrong,
+                              onChanged: (value) =>
+                                  setState(() => _agreed = value ?? false),
+                            ),
+                            const SizedBox(width: AppSpace.x8),
+                            Expanded(
+                              child: Text(
+                                'I agree to my photo being uploaded and stored '
+                                'on the server for attendance face matching.',
+                                style: AppText.body.copyWith(
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpace.x20),
+            child: AppButton(
+              label: 'Continue to camera',
+              onPressed: _agreed ? _acceptConsent : null,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _fallback(String message) {
     return Padding(
       padding: const EdgeInsets.all(AppSpace.screen),
       child: Center(
-        child: Text(message, textAlign: TextAlign.center, style: AppText.body),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(message, textAlign: TextAlign.center, style: AppText.body),
+            const SizedBox(height: AppSpace.x16),
+            AppButton(
+              label: 'Try again',
+              tone: AppButtonTone.quiet,
+              onPressed: () {
+                setState(() => _status = _Status.initializing);
+                _init();
+              },
+            ),
+          ],
+        ),
       ),
     );
   }

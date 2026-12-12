@@ -8,7 +8,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:horilla_mobile/features/employee/data/employee_models.dart';
+import 'package:eqourse_work/features/employee/data/employee_models.dart';
 
 void main() {
   group('directory entries', () {

@@ -64,12 +64,14 @@ class LeaveBalance {
     required this.type,
     required this.availableDays,
     required this.carryforwardDays,
+    this.usesSharedBalance = false,
   });
 
   final int id;
   final LeaveType type;
   final double availableDays;
   final double carryforwardDays;
+  final bool usesSharedBalance;
 
   /// What the employee can actually take. The server sends this too, but it
   /// is derived, so it is recomputed rather than trusted to be present.
@@ -84,6 +86,7 @@ class LeaveBalance {
       type: type,
       availableDays: _toDouble(value['available_days']) ?? 0,
       carryforwardDays: _toDouble(value['carryforward_days']) ?? 0,
+      usesSharedBalance: value['uses_shared_balance'] == true,
     );
   }
 }
@@ -96,6 +99,12 @@ class LeaveRequestSummary {
     required this.status,
     required this.requestedDays,
     this.endDate,
+    this.startBreakdown = LeaveBreakdown.fullDay,
+    this.endBreakdown = LeaveBreakdown.fullDay,
+    this.description,
+    this.rejectReason,
+    this.payPreference,
+    this.payByDate,
   });
 
   final int id;
@@ -104,6 +113,33 @@ class LeaveRequestSummary {
   final DateTime? endDate;
   final LeaveStatus status;
   final double requestedDays;
+  final LeaveBreakdown startBreakdown;
+  final LeaveBreakdown endBreakdown;
+  final String? description;
+  final String? rejectReason;
+  final String? payPreference;
+  final Map<String, dynamic>? payByDate;
+
+  /// Split of paid/unpaid days computed from server `pay_by_date` when present.
+  (double paid, double unpaid)? get paySplit {
+    final map = payByDate;
+    if (map == null || map.isEmpty) return null;
+    var paid = 0.0;
+    var unpaid = 0.0;
+    for (final entry in map.values) {
+      if (entry is! Map) continue;
+      paid += _toDouble(entry['paid']) ?? 0;
+      unpaid += _toDouble(entry['unpaid']) ?? 0;
+    }
+    if (paid == 0 && unpaid == 0) return null;
+    return (paid, unpaid);
+  }
+
+  static String? _text(Object? raw) {
+    if (raw is! String) return null;
+    final trimmed = raw.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
 
   static LeaveRequestSummary? fromJson(Object? value) {
     if (value is! Map<String, dynamic>) return null;
@@ -112,6 +148,7 @@ class LeaveRequestSummary {
     if (startDate == null) return null;
 
     final end = value['end_date'];
+    final rawSplit = value['pay_by_date'];
     return LeaveRequestSummary(
       id: value['id'] is int ? value['id'] as int : 0,
       type: LeaveType.fromJson(value['leave_type_id']),
@@ -119,6 +156,12 @@ class LeaveRequestSummary {
       endDate: end is String ? DateTime.tryParse(end) : null,
       status: LeaveStatus.fromWire(value['status']),
       requestedDays: _toDouble(value['requested_days']) ?? 0,
+      startBreakdown: LeaveBreakdown.fromWire(value['start_date_breakdown']),
+      endBreakdown: LeaveBreakdown.fromWire(value['end_date_breakdown']),
+      description: _text(value['description']),
+      rejectReason: _text(value['reject_reason']),
+      payPreference: _text(value['pay_preference']),
+      payByDate: rawSplit is Map<String, dynamic> ? rawSplit : null,
     );
   }
 }
@@ -169,6 +212,7 @@ class LeaveApplication {
     required this.startBreakdown,
     required this.endBreakdown,
     required this.reason,
+    this.payPreference,
   });
 
   final int leaveTypeId;
@@ -177,6 +221,7 @@ class LeaveApplication {
   final LeaveBreakdown startBreakdown;
   final LeaveBreakdown endBreakdown;
   final String reason;
+  final String? payPreference;
 
   /// Days this request consumes.
   ///
@@ -205,6 +250,7 @@ class LeaveApplication {
     'start_date_breakdown': startBreakdown.wire,
     'end_date_breakdown': endBreakdown.wire,
     'description': reason,
+    if (payPreference != null) 'pay_preference': payPreference,
   };
 
   static String _date(DateTime value) =>

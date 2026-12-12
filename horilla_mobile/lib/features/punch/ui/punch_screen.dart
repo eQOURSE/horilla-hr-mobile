@@ -1,4 +1,8 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -17,11 +21,8 @@ import 'punch_photo_capture_screen.dart';
 
 /// Screen 3 of the handoff: confirm a punch.
 ///
-/// No map tiles. The handoff draws a striped placeholder "for the real map
-/// SDK", but the only tiles free of an API key are OpenStreetMap's public
-/// servers, whose usage policy forbids exactly this. The placeholder itself
-/// carries what a person needs -- a live position and its distance from the
-/// fence -- so it stays, drawn as the design draws it.
+/// No map tiles. The handoff draws a radar header "for the real map SDK",
+/// carrying a live position, accuracy halo and distance from the fence.
 ///
 /// Check-out is hold-to-confirm; check-in is a plain tap. A punch is written
 /// to the server the moment it fires and there is no endpoint to take one
@@ -34,12 +35,14 @@ class PunchScreen extends ConsumerStatefulWidget {
     required this.geofence,
     this.today = TodayTotals.zero,
     this.clockInTime,
+    this.attendancePaused = false,
   });
 
   final bool isClockingIn;
   final GeofenceState geofence;
   final TodayTotals today;
   final String? clockInTime;
+  final bool attendancePaused;
 
   @override
   ConsumerState<PunchScreen> createState() => _PunchScreenState();
@@ -77,19 +80,29 @@ class _PunchScreenState extends ConsumerState<PunchScreen> {
     if (mounted) setState(() => _preparation = preparation);
   }
 
+  Future<void> _onHoldConfirmed() async {
+    unawaited(HapticFeedback.mediumImpact());
+    await _confirmThenSubmit();
+  }
+
   Future<void> _confirmThenSubmit() async {
-    final photo = await context.push<PunchPhotoCaptureResult>('/punch/face-check');
+    final photo = await context.push<PunchPhotoCaptureResult>(
+      '/punch/face-check',
+    );
     if (photo == null || !mounted) return;
     final preparation = _preparation;
     if (preparation == null) return;
-    setState(() => _preparation = PunchPreparation(
-      isClockingIn: preparation.isClockingIn,
-      coordinates: preparation.coordinates,
-      fence: preparation.fence,
-      locationFailure: preparation.locationFailure,
-      faceImage: photo.jpegBytes,
-      faceCapturedAt: photo.capturedAt,
-    ));
+    setState(
+      () => _preparation = PunchPreparation(
+        isClockingIn: preparation.isClockingIn,
+        coordinates: preparation.coordinates,
+        fence: preparation.fence,
+        locationFailure: preparation.locationFailure,
+        faceImage: photo.jpegBytes,
+        faceCapturedAt: photo.capturedAt,
+        maximumAccuracy: preparation.maximumAccuracy,
+      ),
+    );
     await _submit();
   }
 
@@ -110,15 +123,22 @@ class _PunchScreenState extends ConsumerState<PunchScreen> {
     });
 
     try {
-      await ref.read(punchControllerProvider).submit(preparation);
+      final warning = await ref
+          .read(punchControllerProvider)
+          .submit(preparation);
+      if (!mounted) return;
       final at = DateFormat('HH:mm').format(DateTime.now());
+      setState(() => _confirmedAt = at);
+      if (warning != null) {
+        await _showCheckoutWarningSheet(warning);
+        if (mounted) context.pop(true);
+        return;
+      }
       ref
           .read(toastProvider.notifier)
           .show(
             widget.isClockingIn ? 'Checked in at $at' : 'Checked out at $at',
           );
-      if (!mounted) return;
-      setState(() => _confirmedAt = at);
       // A beat to actually see it, not a threshold tuned against anything --
       // long enough to register as a deliberate pause, short enough that it
       // never feels like the app is stuck.
@@ -138,11 +158,93 @@ class _PunchScreenState extends ConsumerState<PunchScreen> {
     }
   }
 
+  Future<void> _showCheckoutWarningSheet(String warning) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => Container(
+        decoration: const BoxDecoration(
+          color: AppColors.ink,
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadii.hero),
+          ),
+          border: Border(top: BorderSide(color: AppColors.onDarkLine)),
+        ),
+        padding: EdgeInsets.fromLTRB(
+          AppSpace.x20,
+          AppSpace.x14,
+          AppSpace.x20,
+          MediaQuery.paddingOf(sheetContext).bottom + AppSpace.x20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.onDarkLine,
+                  borderRadius: BorderRadius.circular(AppRadii.pill),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpace.x18),
+            Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: const BoxDecoration(
+                    color: AppColors.warningBg,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.schedule_outlined,
+                    size: 18,
+                    color: AppColors.warningInk,
+                  ),
+                ),
+                const SizedBox(width: AppSpace.x12),
+                Expanded(
+                  child: Text(
+                    'Checkout saved',
+                    style: AppText.cardTitle.copyWith(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.surface,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpace.x12),
+            Text(
+              warning,
+              style: AppText.body.copyWith(color: AppColors.onDark2),
+            ),
+            const SizedBox(height: AppSpace.x20),
+            AppButton(
+              label: 'OK',
+              tone: AppButtonTone.onDark,
+              onPressed: () => Navigator.of(sheetContext).pop(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final preparation = _preparation;
     final verb = widget.isClockingIn ? 'Check in' : 'Check out';
-    final ready = (preparation?.canSubmit ?? false) && !_submitting;
+    final ready =
+        (preparation?.canSubmit ?? false) &&
+        !_submitting &&
+        !widget.attendancePaused;
     final worked = widget.today.workedSeconds;
     final confirmedAt = _confirmedAt;
 
@@ -168,14 +270,37 @@ class _PunchScreenState extends ConsumerState<PunchScreen> {
                   MediaQuery.paddingOf(context).bottom + AppSpace.x20,
                 ),
                 children: [
-                  _LocationPanel(preparation: preparation),
+                  if (widget.attendancePaused) ...[
+                    const _Banner(
+                      text:
+                          'Attendance is paused for your account. Check with '
+                          'HR before recording a punch.',
+                      background: AppColors.warningBg,
+                      ink: AppColors.warningInk,
+                      icon: Icons.pause_circle_outline,
+                    ),
+                    const SizedBox(height: AppSpace.x12),
+                  ],
+
+                  _LocationPanel(
+                    geofence: widget.geofence,
+                    preparation: preparation,
+                    onRetryGps: _prepare,
+                  ),
 
                   if (preparation?.blockedReason != null) ...[
                     const SizedBox(height: AppSpace.x12),
                     _Banner(
                       text: preparation!.blockedReason!,
-                      background: AppColors.warningBg,
-                      ink: AppColors.warningInk,
+                      background: preparation.isAdvisoryOnly
+                          ? AppColors.infoBg
+                          : AppColors.warningBg,
+                      ink: preparation.isAdvisoryOnly
+                          ? AppColors.infoInk
+                          : AppColors.warningInk,
+                      icon: preparation.isAdvisoryOnly
+                          ? Icons.info_outline
+                          : Icons.warning_amber_rounded,
                     ),
                   ],
 
@@ -216,6 +341,7 @@ class _PunchScreenState extends ConsumerState<PunchScreen> {
                       text: "Your punch did not register. ${_error!}",
                       background: AppColors.dangerBg,
                       ink: AppColors.danger,
+                      icon: Icons.error_outline,
                     ),
                   ],
 
@@ -231,7 +357,7 @@ class _PunchScreenState extends ConsumerState<PunchScreen> {
                       label: _submitting ? 'Recording…' : 'Hold to check out',
                       holdingLabel: 'Keep holding…',
                       enabled: ready,
-                      onConfirmed: _confirmThenSubmit,
+                      onConfirmed: _onHoldConfirmed,
                     ),
                     const SizedBox(height: AppSpace.x12),
                     Text(
@@ -294,30 +420,74 @@ class _PunchScreenState extends ConsumerState<PunchScreen> {
 /// by then it genuinely is. A large checkmark and the exact time is not
 /// something a screen reader or a glance can misread as a no-op, and there is
 /// no button left on screen to press again.
-class _ConfirmedView extends StatelessWidget {
+class _ConfirmedView extends StatefulWidget {
   const _ConfirmedView({required this.isClockingIn, required this.at});
 
   final bool isClockingIn;
   final String at;
 
   @override
+  State<_ConfirmedView> createState() => _ConfirmedViewState();
+}
+
+class _ConfirmedViewState extends State<_ConfirmedView>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 450),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.value = 1;
+    } else if (_controller.status == AnimationStatus.dismissed) {
+      _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final label = isClockingIn ? 'Checked in' : 'Checked out';
+    final label = widget.isClockingIn ? 'Checked in' : 'Checked out';
+    final scale = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.0, 0.72, curve: Curves.easeOutBack),
+    );
+    final check = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.28, 1.0, curve: Curves.easeOutCubic),
+    );
+
     return Semantics(
       liveRegion: true,
-      label: '$label at $at',
+      label: '$label at ${widget.at}',
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 72,
-              height: 72,
-              decoration: const BoxDecoration(
-                color: AppColors.successDot,
-                shape: BoxShape.circle,
+            ScaleTransition(
+              scale: scale,
+              child: Container(
+                width: 72,
+                height: 72,
+                decoration: const BoxDecoration(
+                  color: AppColors.successDot,
+                  shape: BoxShape.circle,
+                ),
+                child: AnimatedBuilder(
+                  animation: check,
+                  builder: (context, _) => CustomPaint(
+                    painter: _CheckPainter(progress: check.value),
+                  ),
+                ),
               ),
-              child: const Icon(Icons.check, size: 36, color: AppColors.ink),
             ),
             const SizedBox(height: AppSpace.x20),
             Text(
@@ -330,7 +500,7 @@ class _ConfirmedView extends StatelessWidget {
             ),
             const SizedBox(height: AppSpace.x6),
             Text(
-              'at $at',
+              'at ${widget.at}',
               style: AppText.mono.copyWith(
                 fontSize: 14,
                 color: AppColors.onDark2,
@@ -343,17 +513,61 @@ class _ConfirmedView extends StatelessWidget {
   }
 }
 
-/// The handoff's striped map placeholder, carrying the live fix.
-class _LocationPanel extends StatelessWidget {
-  const _LocationPanel({required this.preparation});
+class _CheckPainter extends CustomPainter {
+  const _CheckPainter({required this.progress});
 
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (progress <= 0) return;
+    final full = Path()
+      ..moveTo(size.width * 0.29, size.height * 0.51)
+      ..lineTo(size.width * 0.44, size.height * 0.66)
+      ..lineTo(size.width * 0.72, size.height * 0.36);
+
+    final drawn = Path();
+    for (final metric in full.computeMetrics()) {
+      drawn.addPath(
+        metric.extractPath(0, metric.length * progress.clamp(0.0, 1.0)),
+        Offset.zero,
+      );
+    }
+
+    canvas.drawPath(
+      drawn,
+      Paint()
+        ..color = AppColors.ink
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4.2
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CheckPainter old) => old.progress != progress;
+}
+
+/// Geofence Radar header carrying live GPS fix, accuracy halo, and inline
+/// Retry GPS control when location fails or accuracy exceeds the limit.
+class _LocationPanel extends StatelessWidget {
+  const _LocationPanel({
+    required this.geofence,
+    required this.preparation,
+    required this.onRetryGps,
+  });
+
+  final GeofenceState geofence;
   final PunchPreparation? preparation;
+  final VoidCallback onRetryGps;
 
   @override
   Widget build(BuildContext context) {
     final p = preparation;
     final fence = p?.fence;
     final ok = p?.canSubmit ?? false;
+    final needsRetry = p != null && p.needsLocationRetry;
 
     final String headline;
     if (p == null) {
@@ -371,7 +585,7 @@ class _LocationPanel extends StatelessWidget {
       excludeSemantics: true,
       child: Container(
         // A minimum, not a fixed height: at 2x text the coordinates and the
-        // distance line need more than the handoff's 168pt.
+        // distance line need more than 168pt.
         constraints: const BoxConstraints(minHeight: 168),
         width: double.infinity,
         decoration: BoxDecoration(
@@ -380,7 +594,7 @@ class _LocationPanel extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: CustomPaint(
-          painter: const _StripePainter(),
+          painter: _GeofenceRadarPainter(geofence: geofence, preparation: p),
           child: Center(
             child: Padding(
               padding: const EdgeInsets.all(AppSpace.x16),
@@ -415,6 +629,49 @@ class _LocationPanel extends StatelessWidget {
                       color: AppColors.surface,
                     ),
                   ),
+                  if (needsRetry) ...[
+                    const SizedBox(height: AppSpace.x10),
+                    Semantics(
+                      button: true,
+                      label: 'Retry GPS',
+                      excludeSemantics: true,
+                      child: Pressable(
+                        onTap: onRetryGps,
+                        child: Container(
+                          constraints: const BoxConstraints(
+                            minHeight: kMinHitTarget,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpace.x14,
+                            vertical: AppSpace.x8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.onDarkTile,
+                            borderRadius: BorderRadius.circular(AppRadii.pill),
+                            border: Border.all(color: AppColors.onDarkLine),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.my_location,
+                                size: 15,
+                                color: AppColors.surface,
+                              ),
+                              const SizedBox(width: AppSpace.x6),
+                              Text(
+                                'Retry GPS',
+                                style: AppText.cardTitle.copyWith(
+                                  fontSize: 12.5,
+                                  color: AppColors.surface,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -428,8 +685,14 @@ class _LocationPanel extends StatelessWidget {
       '${value.abs().toStringAsFixed(4)}° ${value >= 0 ? positive : negative}';
 }
 
-class _StripePainter extends CustomPainter {
-  const _StripePainter();
+class _GeofenceRadarPainter extends CustomPainter {
+  const _GeofenceRadarPainter({
+    required this.geofence,
+    required this.preparation,
+  });
+
+  final GeofenceState geofence;
+  final PunchPreparation? preparation;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -437,20 +700,93 @@ class _StripePainter extends CustomPainter {
       Offset.zero & size,
       Paint()..color = const Color(0xFF232323),
     );
-    final stripe = Paint()
-      ..color = const Color(0xFF2B2B2B)
-      ..strokeWidth = 7;
-    for (var x = -size.height; x < size.width; x += 18) {
-      canvas.drawLine(
-        Offset(x, size.height),
-        Offset(x + size.height, 0),
-        stripe,
+
+    final center = size.center(Offset.zero);
+    final maxRadius = size.shortestSide * 0.44;
+    final ringPaint = Paint()
+      ..color = AppColors.onDarkLine
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+
+    for (final factor in const [0.38, 0.68, 0.98]) {
+      canvas.drawCircle(center, maxRadius * factor, ringPaint);
+    }
+
+    final axisPaint = Paint()
+      ..color = AppColors.onDarkLine.withValues(alpha: 0.45)
+      ..strokeWidth = 1;
+    canvas.drawLine(
+      Offset(center.dx - maxRadius, center.dy),
+      Offset(center.dx + maxRadius, center.dy),
+      axisPaint,
+    );
+    canvas.drawLine(
+      Offset(center.dx, center.dy - maxRadius),
+      Offset(center.dx, center.dy + maxRadius),
+      axisPaint,
+    );
+
+    final p = preparation;
+    final coords = p?.coordinates;
+    if (p == null || coords == null) return;
+
+    final fence = p.fence;
+    final ok = p.canSubmit;
+    final inside = fence?.isInside ?? true;
+    final accent = ok && inside ? AppColors.successDot : AppColors.warning;
+
+    if (geofence.enabled && fence != null) {
+      canvas.drawCircle(
+        center,
+        maxRadius * 0.68,
+        Paint()
+          ..color = accent.withValues(alpha: 0.32)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5,
       );
     }
+
+    Offset dotOffset = center;
+    if (fence != null &&
+        fence.radius > 0 &&
+        geofence.latitude != null &&
+        geofence.longitude != null) {
+      final ratio = (fence.distanceFromCentre / fence.radius).clamp(0.0, 1.35);
+      final dLat = coords.latitude - geofence.latitude!;
+      final dLon = coords.longitude - geofence.longitude!;
+      final angle = (dLat == 0 && dLon == 0)
+          ? -math.pi / 4
+          : math.atan2(-dLat, dLon);
+      final dist = maxRadius * 0.68 * ratio;
+      dotOffset =
+          center + Offset(math.cos(angle) * dist, math.sin(angle) * dist);
+    }
+
+    final acc = coords.accuracy;
+    if (acc != null && acc.isFinite && acc > 0) {
+      final haloRadius = 8 + (acc / p.maximumAccuracy).clamp(0.1, 1.6) * 16.0;
+      canvas.drawCircle(
+        dotOffset,
+        haloRadius,
+        Paint()..color = accent.withValues(alpha: 0.16),
+      );
+      canvas.drawCircle(
+        dotOffset,
+        haloRadius,
+        Paint()
+          ..color = accent.withValues(alpha: 0.35)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1,
+      );
+    }
+
+    canvas.drawCircle(dotOffset, 4.5, Paint()..color = accent);
   }
 
   @override
-  bool shouldRepaint(_StripePainter old) => false;
+  bool shouldRepaint(_GeofenceRadarPainter old) =>
+      old.geofence.enabled != geofence.enabled ||
+      old.preparation != preparation;
 }
 
 class _PulseDot extends StatefulWidget {
@@ -579,11 +915,13 @@ class _Banner extends StatelessWidget {
     required this.text,
     required this.background,
     required this.ink,
+    this.icon,
   });
 
   final String text;
   final Color background;
   final Color ink;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -596,7 +934,21 @@ class _Banner extends StatelessWidget {
           color: background,
           borderRadius: BorderRadius.circular(AppRadii.tile),
         ),
-        child: Text(text, style: AppText.body.copyWith(color: ink)),
+        child: icon == null
+            ? Text(text, style: AppText.body.copyWith(color: ink))
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: Icon(icon, size: 18, color: ink),
+                  ),
+                  const SizedBox(width: AppSpace.x10),
+                  Expanded(
+                    child: Text(text, style: AppText.body.copyWith(color: ink)),
+                  ),
+                ],
+              ),
       ),
     );
   }
@@ -613,10 +965,12 @@ class PunchArgs {
     required this.geofence,
     this.today = TodayTotals.zero,
     this.clockInTime,
+    this.attendancePaused = false,
   });
 
   final bool isClockingIn;
   final GeofenceState geofence;
   final TodayTotals today;
   final String? clockInTime;
+  final bool attendancePaused;
 }

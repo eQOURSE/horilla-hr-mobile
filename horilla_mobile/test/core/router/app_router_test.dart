@@ -10,12 +10,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:horilla_mobile/core/router/app_router.dart';
-import 'package:horilla_mobile/core/theme/app_theme.dart';
-import 'package:horilla_mobile/l10n/app_localizations.dart';
-import 'package:horilla_mobile/core/scope.dart';
-import 'package:horilla_mobile/features/shell/ui/app_shell.dart';
-import 'package:horilla_mobile/shared/widgets/app_bottom_nav.dart';
+import 'package:eqourse_work/core/router/app_router.dart';
+import 'package:eqourse_work/core/theme/app_theme.dart';
+import 'package:eqourse_work/l10n/app_localizations.dart';
+import 'package:eqourse_work/features/shell/ui/app_shell.dart';
+import 'package:eqourse_work/shared/widgets/app_bottom_nav.dart';
 
 /// Note: pump() rather than pumpAndSettle().
 ///
@@ -85,17 +84,9 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('deep-linking into a switched-off module explains itself', (
-    tester,
-  ) async {
-    // A push notification from a server whose modules do not match the app is
-    // exactly how someone lands here; it must not be a blank screen. Payroll
-    // and requests both widened back on once their screens were built, so
-    // helpdesk -- not built at all -- is what still has a stub for this.
-    expect(Modules.helpdesk, isFalse, reason: 'guards the assertion below');
+  testWidgets('a helpdesk deep link opens Tickets', (tester) async {
     await pumpAt(tester, '/requests/helpdesk');
-
-    expect(find.text('NOT AVAILABLE YET'), findsOneWidget);
+    expect(find.text('Tickets'), findsOneWidget);
   });
 
   testWidgets('a detail screen inside a branch keeps its tab bar', (

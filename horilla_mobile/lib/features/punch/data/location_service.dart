@@ -100,7 +100,7 @@ class GeolocatorLocationService implements LocationService {
         latitude: position.latitude,
         longitude: position.longitude,
         accuracy: position.accuracy,
-        capturedAt: (position.timestamp ?? DateTime.now()).toUtc(),
+        capturedAt: position.timestamp.toUtc(),
       );
     } on Exception {
       throw const LocationFailure(

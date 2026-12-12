@@ -8,8 +8,10 @@ import '../../../core/theme/tokens.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_primitives.dart';
-import '../data/profile_api.dart';
 import '../../../shared/widgets/app_top_bar.dart';
+import '../../../shared/widgets/error_state_card.dart';
+import '../../../shared/widgets/toast.dart';
+import '../data/profile_api.dart';
 
 /// Editing your own contact and emergency details.
 ///
@@ -74,6 +76,7 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
     try {
       await ref.read(profileApiProvider).update(session.user.id, changes);
       ref.invalidate(personalInfoProvider);
+      ref.read(toastProvider.notifier).show('Personal information saved');
       if (mounted) context.pop(true);
     } on ApiFailure catch (failure) {
       if (!mounted) return;
@@ -105,26 +108,23 @@ class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
         children: [
           AppTopBar(title: 'Personal information', onBack: () => context.pop()),
           Expanded(
-            child: switch (info) {
-              AsyncValue(:final value?) => _form(value),
-              AsyncValue(:final error?) => ListView(
-                padding: const EdgeInsets.all(AppSpace.screen),
-                children: [
-                  AppCard(
-                    child: Text(
-                      error is ApiFailure
-                          ? error.message
-                          : 'Could not load your details.',
-                      style: AppText.body,
-                    ),
-                  ),
-                ],
-              ),
-              _ => ListView(
-                padding: const EdgeInsets.all(AppSpace.screen),
-                children: const [AppCard.skeleton(height: 240)],
-              ),
-            },
+            child: RefreshIndicator(
+              color: AppColors.brandStrong,
+              onRefresh: () async => ref.refresh(personalInfoProvider.future),
+              child: switch (info) {
+                AsyncValue(:final value?) => _form(value),
+                AsyncValue(:final error?) => ErrorStateCard(
+                  failure: error is ApiFailure
+                      ? error
+                      : const ApiUnknown('Could not load your details.'),
+                  onRetry: () => ref.invalidate(personalInfoProvider),
+                ),
+                _ => ListView(
+                  padding: const EdgeInsets.all(AppSpace.screen),
+                  children: const [AppCard.skeleton(height: 240)],
+                ),
+              },
+            ),
           ),
         ],
       ),

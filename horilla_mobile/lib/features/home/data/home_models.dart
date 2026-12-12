@@ -42,21 +42,27 @@ class GeofenceState {
     this.latitude,
     this.longitude,
     this.radiusInMeters,
+    this.maximumAccuracyInMeters,
   });
 
   final bool enabled;
   final double? latitude;
   final double? longitude;
   final int? radiusInMeters;
+  final double? maximumAccuracyInMeters;
 
   static GeofenceState fromJson(Map<String, dynamic>? json) {
     if (json == null || json['enabled'] != true) {
-      return const GeofenceState(enabled: false);
+      return GeofenceState(
+        enabled: false,
+        maximumAccuracyInMeters: _toDouble(json?['maximum_accuracy_meters']),
+      );
     }
     return GeofenceState(
       enabled: true,
       latitude: _toDouble(json['latitude']),
       longitude: _toDouble(json['longitude']),
+      maximumAccuracyInMeters: _toDouble(json['maximum_accuracy_meters']),
       radiusInMeters: json['radius_in_meters'] is int
           ? json['radius_in_meters'] as int
           : null,
@@ -193,6 +199,9 @@ class HomeData {
     required this.unreadNotifications,
     this.announcement,
     this.pendingApprovals,
+    this.needsFaceEnrolment = false,
+    this.attendancePaused = false,
+    this.isPermanentWfh = false,
   });
 
   final SignedInUser user;
@@ -203,6 +212,9 @@ class HomeData {
   final List<ColleagueOnLeave> onLeaveToday;
   final int unreadNotifications;
   final AnnouncementSummary? announcement;
+  final bool needsFaceEnrolment;
+  final bool attendancePaused;
+  final bool isPermanentWfh;
 
   /// Null on a server before PR #3407 -- the Home approvals band falls back
   /// to counting the full inbox client-side when this is absent.
@@ -230,6 +242,9 @@ class HomeData {
           : 0,
       announcement: AnnouncementSummary.fromJson(sub('announcement')),
       pendingApprovals: PendingApprovals.fromJson(json['pending_approvals']),
+      needsFaceEnrolment: json['needs_face_enrolment'] == true,
+      attendancePaused: json['attendance_paused'] == true,
+      isPermanentWfh: json['is_permanent_wfh'] == true,
     );
   }
 }

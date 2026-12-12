@@ -7,7 +7,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:horilla_mobile/features/requests/data/request_models.dart';
+import 'package:eqourse_work/features/requests/data/request_models.dart';
 
 void main() {
   group('shift and work-type requests use two booleans', () {

@@ -166,11 +166,15 @@ class ApprovalItem {
       employeeId: employeeId,
       name: _flatName(v),
       ask: [
-        date == null ? 'Correction' : 'Correction for ${_day.format(date)}',
+        if (date == null)
+          (v['request_type'] == 'create_request'
+              ? 'Missed punch'
+              : 'Correction')
+        else
+          '${v['request_type'] == 'create_request' ? 'Missed punch' : 'Correction'} for ${_day.format(date)}',
         if (inTime != null) '$inTime–${outTime ?? '…'}',
       ].join(' · '),
       reason: _text(v['request_description']),
-      canReject: false,
     );
   }
 

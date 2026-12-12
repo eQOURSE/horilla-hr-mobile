@@ -31,7 +31,7 @@ class ReimburseScreen extends ConsumerStatefulWidget {
 class _ReimburseScreenState extends ConsumerState<ReimburseScreen> {
   final _title = TextEditingController();
   final _amount = TextEditingController();
-  DateTime _incurredOn = DateTime.now();
+  DateTime _incurredOn = DateUtils.dateOnly(DateTime.now());
 
   bool _busy = false;
   String? _error;
@@ -46,13 +46,19 @@ class _ReimburseScreenState extends ConsumerState<ReimburseScreen> {
   }
 
   Future<void> _pickDate() async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final firstDate = today.subtract(const Duration(days: 365));
+    var initial = DateUtils.dateOnly(_incurredOn);
+    if (initial.isBefore(firstDate)) initial = firstDate;
+    if (initial.isAfter(today)) initial = today;
+
     final picked = await showDatePicker(
       context: context,
-      initialDate: _incurredOn,
-      firstDate: DateTime.now().subtract(const Duration(days: 365)),
-      lastDate: DateTime.now(),
+      initialDate: initial,
+      firstDate: firstDate,
+      lastDate: today,
     );
-    if (picked != null) setState(() => _incurredOn = picked);
+    if (picked != null && mounted) setState(() => _incurredOn = picked);
   }
 
   Future<void> _submit() async {
@@ -106,7 +112,11 @@ class _ReimburseScreenState extends ConsumerState<ReimburseScreen> {
       backgroundColor: AppColors.bg,
       body: Column(
         children: [
-          AppTopBar(title: 'Reimbursement claim', onBack: () => context.pop()),
+          AppTopBar(
+            title: 'Reimbursement claim',
+            onBack: () =>
+                context.canPop() ? context.pop() : context.go('/requests'),
+          ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(
@@ -184,20 +194,35 @@ class _ReimburseScreenState extends ConsumerState<ReimburseScreen> {
                 ],
 
                 const SizedBox(height: AppSpace.x14),
-                AppCard(
-                  onTap: _pickDate,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const EyebrowLabel('Date incurred'),
-                      Text(
-                        DateFormat('EEE d MMM yyyy').format(_incurredOn),
-                        style: AppText.cardTitle.copyWith(
-                          fontSize: 14,
-                          color: AppColors.brandStrong,
-                        ),
+                Semantics(
+                  button: true,
+                  label:
+                      'Date incurred: ${DateFormat('EEE d MMM yyyy').format(_incurredOn)}',
+                  excludeSemantics: true,
+                  child: AppCard(
+                    onTap: _pickDate,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: kMinHitTarget - AppSpace.x16,
                       ),
-                    ],
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const EyebrowLabel('Date incurred'),
+                          const SizedBox(width: AppSpace.x10),
+                          Flexible(
+                            child: Text(
+                              DateFormat('EEE d MMM yyyy').format(_incurredOn),
+                              textAlign: TextAlign.end,
+                              style: AppText.cardTitle.copyWith(
+                                fontSize: 14,
+                                color: AppColors.brandStrong,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
 

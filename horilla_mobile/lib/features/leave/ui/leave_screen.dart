@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -11,8 +12,13 @@ import '../../../core/theme/tokens.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_primitives.dart';
+import '../../../shared/widgets/app_inset_field.dart';
 import '../../../shared/widgets/app_top_bar.dart';
+import '../../../shared/widgets/empty_state_illustration.dart';
 import '../../../shared/widgets/error_state_card.dart';
+import '../../../shared/widgets/pressable.dart';
+import '../../../shared/widgets/toast.dart';
+import '../../home/data/home_api.dart';
 import '../data/leave_api.dart';
 import '../data/leave_models.dart';
 
@@ -36,7 +42,12 @@ class LeaveScreen extends ConsumerWidget {
             child: RefreshIndicator(
               color: AppColors.brandStrong,
               onRefresh: () async => ref.refresh(leaveOverviewProvider.future),
-              child: _body(ref, overview),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeOutCubic,
+                child: _body(ref, overview),
+              ),
             ),
           ),
         ],
@@ -46,21 +57,24 @@ class LeaveScreen extends ConsumerWidget {
 
   Widget _body(WidgetRef ref, AsyncValue<LeaveOverview> overview) {
     final data = overview.value;
-    if (data != null) return _LeaveBody(data: data);
+    if (data != null) {
+      return _LeaveBody(key: const ValueKey('data'), data: data);
+    }
 
     final error = overview.error;
     if (error != null) {
       return ErrorStateCard(
+        key: const ValueKey('error'),
         failure: error is ApiFailure ? error : const ApiUnknown(),
         onRetry: () => ref.invalidate(leaveOverviewProvider),
       );
     }
-    return const _LeaveSkeleton();
+    return const _LeaveSkeleton(key: ValueKey('skeleton'));
   }
 }
 
 class _LeaveBody extends StatelessWidget {
-  const _LeaveBody({required this.data});
+  const _LeaveBody({super.key, required this.data});
 
   final LeaveOverview data;
 
@@ -72,6 +86,7 @@ class _LeaveBody extends StatelessWidget {
     );
 
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
         AppSpace.screen,
         AppSpace.x6,
@@ -132,25 +147,18 @@ class _LeaveBody extends StatelessWidget {
           const _EmptyRequests()
         else
           for (final request in data.requests) ...[
-            _RequestCard(request: request),
+            _RequestCard(
+              request: request,
+              onTap: () => _showLeaveDetailSheet(context, request),
+            ),
             const SizedBox(height: AppSpace.x10),
           ],
 
         if (data.holidays.isNotEmpty) ...[
           const SizedBox(height: AppSpace.x10),
-          _Heading('Upcoming holidays'),
+          const _Heading('Upcoming holidays'),
           const SizedBox(height: AppSpace.x10),
-          AppCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                for (var i = 0; i < data.holidays.take(5).length; i++) ...[
-                  if (i > 0) const Divider(height: 1, color: AppColors.line2),
-                  _HolidayRow(holiday: data.holidays[i]),
-                ],
-              ],
-            ),
-          ),
+          _HolidaysCard(holidays: data.holidays),
         ],
       ],
     );
@@ -281,10 +289,19 @@ class _BalanceCard extends StatelessWidget {
             SizedBox(
               width: 64,
               height: 64,
-              child: CustomPaint(
-                painter: _DonutPainter(
-                  color: total <= 0 ? AppColors.line : color,
-                  carriedShare: carriedShare,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween<double>(begin: 0, end: 1),
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 500),
+                curve: Curves.easeOutCubic,
+                builder: (context, progress, child) => CustomPaint(
+                  painter: _DonutPainter(
+                    color: total <= 0 ? AppColors.line : color,
+                    carriedShare: carriedShare,
+                    sweepProgress: progress,
+                  ),
+                  child: child,
                 ),
                 child: Center(
                   child: FittedBox(
@@ -334,42 +351,71 @@ class _BalanceCard extends StatelessWidget {
 }
 
 class _DonutPainter extends CustomPainter {
-  const _DonutPainter({required this.color, required this.carriedShare});
+  const _DonutPainter({
+    required this.color,
+    required this.carriedShare,
+    required this.sweepProgress,
+  });
 
   final Color color;
   final double carriedShare;
+  final double sweepProgress;
 
   @override
   void paint(Canvas canvas, Size size) {
     const stroke = 6.0;
     final arc = (Offset.zero & size).deflate(stroke / 2);
-    final fresh = Paint()
+    final trackPaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
-      ..color = color;
+      ..strokeCap = StrokeCap.round
+      ..color = AppColors.bg2;
+    canvas.drawArc(arc, 0, math.pi * 2, false, trackPaint);
+
+    if (sweepProgress <= 0) return;
+
     const start = -math.pi / 2;
-    final freshSweep = math.pi * 2 * (1 - carriedShare);
-    canvas.drawArc(arc, start, freshSweep, false, fresh);
-    if (carriedShare > 0) {
+    final fullSweep = math.pi * 2 * sweepProgress;
+    final freshSweep = fullSweep * (1 - carriedShare);
+    final carriedSweep = fullSweep * carriedShare;
+
+    if (carriedSweep > 0) {
+      final carriedPaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke
+        ..strokeCap = StrokeCap.round
+        ..color = color.withValues(alpha: 0.35);
       canvas.drawArc(
         arc,
         start + freshSweep,
-        math.pi * 2 * carriedShare,
+        carriedSweep,
         false,
-        fresh..color = color.withValues(alpha: 0.35),
+        carriedPaint,
       );
+    }
+
+    if (freshSweep > 0) {
+      final freshPaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke
+        ..strokeCap = StrokeCap.round
+        ..color = color;
+      canvas.drawArc(arc, start, freshSweep, false, freshPaint);
     }
   }
 
   @override
   bool shouldRepaint(_DonutPainter old) =>
-      old.color != color || old.carriedShare != carriedShare;
+      old.color != color ||
+      old.carriedShare != carriedShare ||
+      old.sweepProgress != sweepProgress;
 }
 
 class _RequestCard extends StatelessWidget {
-  const _RequestCard({required this.request});
+  const _RequestCard({required this.request, this.onTap});
 
   final LeaveRequestSummary request;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -381,6 +427,7 @@ class _RequestCard extends StatelessWidget {
               '${DateFormat('d MMM').format(request.endDate!)}';
 
     return AppCard(
+      onTap: onTap,
       padding: const EdgeInsets.all(AppSpace.x16),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -389,9 +436,20 @@ class _RequestCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  request.type?.name ?? 'Leave',
-                  style: AppText.cardTitle.copyWith(fontSize: 14.5),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: AppSpace.x8,
+                  runSpacing: AppSpace.x4,
+                  children: [
+                    Text(
+                      request.type?.name ?? 'Leave',
+                      style: AppText.cardTitle.copyWith(fontSize: 14.5),
+                    ),
+                    if (request.paySplit != null)
+                      _PaySplitPill(split: request.paySplit!)
+                    else if (request.payPreference == 'unpaid')
+                      const _MiniTag('Unpaid'),
+                  ],
                 ),
                 const SizedBox(height: AppSpace.x4),
                 Text(
@@ -402,17 +460,40 @@ class _RequestCard extends StatelessWidget {
                     color: AppColors.ink2,
                   ),
                 ),
+                if (request.description != null) ...[
+                  const SizedBox(height: AppSpace.x4),
+                  Text(
+                    request.description!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.meta,
+                  ),
+                ],
               ],
             ),
           ),
           const SizedBox(width: AppSpace.x8),
-          StatusChip(request.status.label, tone: _tone(request.status)),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              StatusChip(request.status.label, tone: _tone(request.status)),
+              if (request.status == LeaveStatus.requested ||
+                  request.status == LeaveStatus.approved) ...[
+                const SizedBox(height: AppSpace.x6),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 16,
+                  color: AppColors.ink4,
+                ),
+              ],
+            ],
+          ),
         ],
       ),
     );
   }
 
-  StatusTone _tone(LeaveStatus status) => switch (status) {
+  static StatusTone _tone(LeaveStatus status) => switch (status) {
     LeaveStatus.approved => StatusTone.success,
     LeaveStatus.rejected => StatusTone.danger,
     LeaveStatus.cancelled => StatusTone.neutral,
@@ -421,6 +502,419 @@ class _RequestCard extends StatelessWidget {
     LeaveStatus.cancelRequested => StatusTone.warning,
     LeaveStatus.requested => StatusTone.warning,
   };
+}
+
+class _PaySplitPill extends StatelessWidget {
+  const _PaySplitPill({required this.split});
+
+  final (double paid, double unpaid) split;
+
+  @override
+  Widget build(BuildContext context) {
+    final (paid, unpaid) = split;
+    final label = unpaid == 0
+        ? '${formatDays(paid)}d paid'
+        : paid == 0
+        ? '${formatDays(unpaid)}d unpaid'
+        : '${formatDays(paid)}d paid · ${formatDays(unpaid)}d unpaid';
+    return _MiniTag(label);
+  }
+}
+
+class _MiniTag extends StatelessWidget {
+  const _MiniTag(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.x6, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppColors.bg,
+        borderRadius: BorderRadius.circular(AppRadii.pill),
+        border: Border.all(color: AppColors.line),
+      ),
+      child: Text(
+        text,
+        style: AppText.meta.copyWith(fontSize: 10.5, color: AppColors.ink3),
+      ),
+    );
+  }
+}
+
+Future<void> _showLeaveDetailSheet(
+  BuildContext context,
+  LeaveRequestSummary request,
+) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => UncontrolledProviderScope(
+      container: ProviderScope.containerOf(context),
+      child: _LeaveDetailSheet(request: request),
+    ),
+  );
+}
+
+class _LeaveDetailSheet extends ConsumerStatefulWidget {
+  const _LeaveDetailSheet({required this.request});
+
+  final LeaveRequestSummary request;
+
+  @override
+  ConsumerState<_LeaveDetailSheet> createState() => _LeaveDetailSheetState();
+}
+
+class _LeaveDetailSheetState extends ConsumerState<_LeaveDetailSheet> {
+  final _reasonController = TextEditingController();
+  bool _confirmCancel = false;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _reasonController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _withdraw() async {
+    HapticFeedback.mediumImpact();
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(leaveApiProvider).withdraw(widget.request.id);
+      ref.invalidate(leaveOverviewProvider);
+      ref.invalidate(homeProvider);
+      if (!mounted) return;
+      ref
+          .read(toastProvider.notifier)
+          .show('Leave request withdrawn', tone: ToastTone.success);
+      Navigator.of(context).pop();
+    } on ApiFailure catch (failure) {
+      if (!mounted) return;
+      setState(() {
+        _error = failure.message;
+        _busy = false;
+      });
+    }
+  }
+
+  Future<void> _requestCancellation() async {
+    HapticFeedback.mediumImpact();
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(leaveApiProvider)
+          .requestCancellation(
+            widget.request.id,
+            reason: _reasonController.text,
+          );
+      ref.invalidate(leaveOverviewProvider);
+      ref.invalidate(homeProvider);
+      if (!mounted) return;
+      ref
+          .read(toastProvider.notifier)
+          .show(
+            'Cancellation requested · waiting for approval',
+            tone: ToastTone.success,
+          );
+      Navigator.of(context).pop();
+    } on ApiFailure catch (failure) {
+      if (!mounted) return;
+      setState(() {
+        _error = failure.message;
+        _busy = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = widget.request;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final range = r.endDate == null || r.endDate!.isAtSameMomentAs(r.startDate)
+        ? DateFormat('EEE, d MMM yyyy').format(r.startDate)
+        : '${DateFormat('d MMM').format(r.startDate)} – '
+              '${DateFormat('d MMM yyyy').format(r.endDate!)}';
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadii.card),
+        ),
+      ),
+      padding: EdgeInsets.fromLTRB(
+        AppSpace.screen,
+        AppSpace.x12,
+        AppSpace.screen,
+        AppSpace.x20 + bottomInset,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.line,
+                  borderRadius: BorderRadius.circular(AppRadii.pill),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpace.x16),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        r.type?.name ?? 'Leave',
+                        style: AppText.cardTitle.copyWith(fontSize: 18),
+                      ),
+                      const SizedBox(height: AppSpace.x4),
+                      Text(
+                        '$range · ${formatDays(r.requestedDays)} '
+                        '${r.requestedDays == 1 ? 'day' : 'days'}',
+                        style: AppText.body.copyWith(color: AppColors.ink2),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpace.x8),
+                StatusChip(r.status.label, tone: _RequestCard._tone(r.status)),
+              ],
+            ),
+            if (r.paySplit != null) ...[
+              const SizedBox(height: AppSpace.x12),
+              _DetailBanner(
+                icon: Icons.account_balance_wallet_outlined,
+                text:
+                    'Pay split: ${formatDays(r.paySplit!.$1)} '
+                    '${r.paySplit!.$1 == 1 ? 'day' : 'days'} paid · '
+                    '${formatDays(r.paySplit!.$2)} '
+                    '${r.paySplit!.$2 == 1 ? 'day' : 'days'} unpaid',
+              ),
+            ] else if (r.payPreference == 'unpaid') ...[
+              const SizedBox(height: AppSpace.x12),
+              const _DetailBanner(
+                icon: Icons.money_off_csred_outlined,
+                text: 'Requested as unpaid leave (balance untouched).',
+              ),
+            ],
+            if (r.description != null) ...[
+              const SizedBox(height: AppSpace.x14),
+              const EyebrowLabel('Reason'),
+              const SizedBox(height: AppSpace.x4),
+              Text(r.description!, style: AppText.body),
+            ],
+            if (r.rejectReason != null) ...[
+              const SizedBox(height: AppSpace.x14),
+              const EyebrowLabel('Manager note'),
+              const SizedBox(height: AppSpace.x4),
+              Text(
+                r.rejectReason!,
+                style: AppText.body.copyWith(color: AppColors.danger),
+              ),
+            ],
+            if (r.status == LeaveStatus.cancelRequested) ...[
+              const SizedBox(height: AppSpace.x14),
+              const _DetailBanner(
+                icon: Icons.hourglass_top_rounded,
+                text:
+                    'Awaiting manager decision. Your leave stays approved '
+                    'until reviewed.',
+              ),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: AppSpace.x12),
+              Text(
+                _error!,
+                style: AppText.meta.copyWith(color: AppColors.danger),
+              ),
+            ],
+            if (r.status == LeaveStatus.requested) ...[
+              const SizedBox(height: AppSpace.x20),
+              AppButton(
+                label: _busy ? 'Withdrawing…' : 'Withdraw request',
+                tone: AppButtonTone.outlinedDanger,
+                onPressed: _busy ? null : _withdraw,
+              ),
+            ],
+            if (r.status == LeaveStatus.approved) ...[
+              const SizedBox(height: AppSpace.x20),
+              if (!_confirmCancel)
+                AppButton(
+                  label: 'Request cancellation',
+                  tone: AppButtonTone.outlinedDanger,
+                  onPressed: _busy
+                      ? null
+                      : () => setState(() => _confirmCancel = true),
+                )
+              else ...[
+                AppInsetField(
+                  label: 'Cancellation reason (optional)',
+                  hintText: 'Why are your plans changing?',
+                  controller: _reasonController,
+                ),
+                const SizedBox(height: AppSpace.x8),
+                Text(
+                  'Your manager reviews this request. Until approved, your '
+                  'leave stays booked.',
+                  style: AppText.meta,
+                ),
+                const SizedBox(height: AppSpace.x14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppButton(
+                        label: 'Keep leave',
+                        tone: AppButtonTone.quiet,
+                        onPressed: _busy
+                            ? null
+                            : () => setState(() => _confirmCancel = false),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpace.x10),
+                    Expanded(
+                      child: AppButton(
+                        label: _busy ? 'Sending…' : 'Send request',
+                        tone: AppButtonTone.danger,
+                        onPressed: _busy ? null : _requestCancellation,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DetailBanner extends StatelessWidget {
+  const _DetailBanner({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpace.x12),
+      decoration: BoxDecoration(
+        color: AppColors.bg,
+        borderRadius: BorderRadius.circular(AppRadii.field),
+        border: Border.all(color: AppColors.line2),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 16, color: AppColors.ink3),
+          const SizedBox(width: AppSpace.x8),
+          Expanded(
+            child: Text(
+              text,
+              style: AppText.meta.copyWith(color: AppColors.ink2),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HolidaysCard extends StatefulWidget {
+  const _HolidaysCard({required this.holidays});
+
+  final List<Holiday> holidays;
+
+  @override
+  State<_HolidaysCard> createState() => _HolidaysCardState();
+}
+
+class _HolidaysCardState extends State<_HolidaysCard> {
+  bool _showAll = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = _showAll
+        ? widget.holidays
+        : widget.holidays.take(5).toList();
+    final hasOverflow = widget.holidays.length > 5;
+    final remaining = widget.holidays.length - 5;
+
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          for (var i = 0; i < visible.length; i++) ...[
+            if (i > 0) const Divider(height: 1, color: AppColors.line2),
+            _HolidayRow(holiday: visible[i]),
+          ],
+          if (hasOverflow) ...[
+            const Divider(height: 1, color: AppColors.line2),
+            Semantics(
+              button: true,
+              label: _showAll
+                  ? 'Show fewer holidays'
+                  : 'Show $remaining more holidays',
+              excludeSemantics: true,
+              child: Pressable(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _showAll = !_showAll);
+                },
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: kMinHitTarget),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 12,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          _showAll ? 'Show fewer' : 'Show $remaining more',
+                          style: AppText.meta.copyWith(
+                            color: AppColors.brandStrong,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpace.x4),
+                        Icon(
+                          _showAll ? Icons.expand_less : Icons.expand_more,
+                          size: 16,
+                          color: AppColors.brandStrong,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 class _HolidayRow extends StatelessWidget {
@@ -488,17 +982,29 @@ class _EmptyRequests extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppCard(
-      child: Text('You have not requested any leave.', style: AppText.body),
+      padding: const EdgeInsets.all(AppSpace.x20),
+      child: Column(
+        children: [
+          const EmptyStateIllustration(kind: EmptyStateKind.emptyRequests),
+          const SizedBox(height: AppSpace.x10),
+          Text(
+            'You have not requested any leave.',
+            textAlign: TextAlign.center,
+            style: AppText.body,
+          ),
+        ],
+      ),
     );
   }
 }
 
 class _LeaveSkeleton extends StatelessWidget {
-  const _LeaveSkeleton();
+  const _LeaveSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) {
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
         AppSpace.screen,
         AppSpace.x6,

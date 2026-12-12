@@ -5,10 +5,104 @@
 /// following a link somewhere it should not.
 library;
 
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:horilla_mobile/features/notifications/data/notification_models.dart';
+import 'package:eqourse_work/features/notifications/data/notification_models.dart';
+import 'package:eqourse_work/features/notifications/data/notifications_api.dart';
+import 'package:eqourse_work/features/notifications/ui/notifications_screen.dart';
+import 'package:eqourse_work/shared/widgets/toast.dart';
+
+class _ReviewApi extends NotificationsApi {
+  _ReviewApi() : super(Dio());
+
+  int? opened;
+  int? approved;
+  String? decision;
+
+  @override
+  Future<List<AppNotification>> fetchAll() async => const [
+    AppNotification(
+      id: 1,
+      verb: 'Remote Employee checked out beyond their WFH location.',
+      unread: false,
+      redirect: '/attendance/wfh-checkout-reviews/?review=42',
+    ),
+  ];
+
+  @override
+  Future<Map<String, dynamic>> checkoutReview(int id) async {
+    opened = id;
+    return {
+      'employee': 'Remote Employee',
+      'date': '2026-11-30',
+      'checkout': '18:30:00',
+      'distance_meters': 301,
+      'pending': approved == null,
+    };
+  }
+
+  @override
+  Future<String> decideCheckout(int id, String decision) async {
+    approved = id;
+    this.decision = decision;
+    return decision;
+  }
+}
 
 void main() {
+  testWidgets('a WFH exception notification opens the review and approves it', (
+    tester,
+  ) async {
+    final api = _ReviewApi();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [notificationsApiProvider.overrideWithValue(api)],
+        child: const MaterialApp(home: ToastHost(child: NotificationsScreen())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.text('Remote Employee checked out beyond their WFH location.'),
+    );
+    await tester.pumpAndSettle();
+    expect(api.opened, 42);
+    expect(find.textContaining('301 m'), findsOneWidget);
+    expect(api.approved, isNull);
+    await tester.tap(find.text('Approve attendance'));
+    await tester.pumpAndSettle();
+    expect(api.approved, 42);
+    expect(api.decision, 'approve');
+    expect(find.text('Attendance approved'), findsOneWidget);
+  });
+
+  for (final choice in [
+    ('Reject as Half Day', 'half_day'),
+    ('Reject as Full Absent', 'full_absent'),
+  ]) {
+    testWidgets('a reviewer can choose ${choice.$1}', (tester) async {
+      final api = _ReviewApi();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [notificationsApiProvider.overrideWithValue(api)],
+          child: const MaterialApp(
+            home: ToastHost(child: NotificationsScreen()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.text('Remote Employee checked out beyond their WFH location.'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(choice.$1));
+      await tester.pumpAndSettle();
+      expect(api.approved, 42);
+      expect(api.decision, choice.$2);
+    });
+  }
+
   group('parsing', () {
     test('a notification needs a verb to say anything', () {
       // The payload is generic -- there is no title/body pair, so the verb is
@@ -133,5 +227,66 @@ void main() {
       expect(NotificationInbox.empty(now).isEmpty, isTrue);
       expect(NotificationInbox.empty(now).unreadCount, 0);
     });
+  });
+
+  group('redirect routing', () {
+    test(
+      'routes leave, attendance, helpdesk, asset, employee and root paths',
+      () {
+        expect(resolveNotificationRoute('/'), '/home');
+        expect(resolveNotificationRoute('/leave/request-view/'), '/time/leave');
+        expect(
+          resolveNotificationRoute('/leave/leave-allocation-request-view/'),
+          '/time/leave/allocation',
+        );
+        expect(
+          resolveNotificationRoute('/leave/request-approve/'),
+          '/team/approvals',
+        );
+        expect(
+          resolveNotificationRoute('/attendance/request-attendance-view/'),
+          '/time',
+        );
+        expect(
+          resolveNotificationRoute('/attendance/attendance-overtime-view/'),
+          '/time',
+        );
+        expect(
+          resolveNotificationRoute('/attendance/short-breaks/'),
+          '/requests/short-breaks',
+        );
+        expect(
+          resolveNotificationRoute('/attendance/flexible-wfh/'),
+          '/requests/flexible-wfh',
+        );
+        expect(
+          resolveNotificationRoute('/attendance/work-from-home/'),
+          '/requests/flexible-wfh',
+        );
+        expect(
+          resolveNotificationRoute('/attendance/shift-request-view/'),
+          '/requests/shift-request',
+        );
+        expect(
+          resolveNotificationRoute('/attendance/work-type-request-view/'),
+          '/requests/shift-request',
+        );
+        expect(
+          resolveNotificationRoute('/helpdesk/support/42/'),
+          '/requests/helpdesk',
+        );
+        expect(
+          resolveNotificationRoute('/asset/asset-request-allocation-view/'),
+          '/requests/asset',
+        );
+        expect(resolveNotificationRoute('/employee/employee-profile/'), '/me');
+        expect(
+          resolveNotificationRoute(
+            '/attendance/wfh-checkout-reviews/?review=42',
+          ),
+          isNull,
+        );
+      },
+    );
   });
 }

@@ -165,7 +165,12 @@ class ApprovalsApi {
             '/leave/allocation-${approve ? 'approve' : 'reject'}/$id/',
           );
         case ApprovalKind.attendance:
-          await _send('PUT', '/attendance/attendance-request-approve/$id');
+          await _send(
+            'PUT',
+            approve
+                ? '/attendance/attendance-request-approve/$id'
+                : '/attendance/attendance-request-cancel/$id',
+          );
         case ApprovalKind.shift:
           await (approve
               ? _send('PUT', '/base/shift-request-approve/$id')

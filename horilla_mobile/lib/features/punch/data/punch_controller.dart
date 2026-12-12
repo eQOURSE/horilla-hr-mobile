@@ -6,8 +6,6 @@
 /// injected.
 library;
 
-import 'dart:typed_data';
-
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,6 +28,7 @@ class PunchPreparation {
     this.locationFailure,
     this.faceImage,
     this.faceCapturedAt,
+    this.maximumAccuracy = kMaximumGpsAccuracyMetres,
   });
 
   final bool isClockingIn;
@@ -38,6 +37,7 @@ class PunchPreparation {
   final LocationFailure? locationFailure;
   final Uint8List? faceImage;
   final DateTime? faceCapturedAt;
+  final double maximumAccuracy;
 
   /// Whether the punch button should be live.
   ///
@@ -48,17 +48,25 @@ class PunchPreparation {
   bool get canSubmit {
     if (locationFailure != null || coordinates == null) return false;
     final accuracy = coordinates!.accuracy;
-    return accuracy != null &&
-        accuracy >= 0 &&
-        accuracy <= kMaximumGpsAccuracyMetres;
+    return accuracy != null && accuracy >= 0 && accuracy <= maximumAccuracy;
   }
+
+  /// True when the GPS fix is valid for submission and the only note is
+  /// being outside the office geo-fence (advisory for WFH/remote staff).
+  bool get isAdvisoryOnly => canSubmit && fence != null && !fence!.isInside;
+
+  /// True when location failed or GPS accuracy is missing / exceeds limit.
+  bool get needsLocationRetry => !canSubmit;
 
   String? get blockedReason {
     if (locationFailure != null) return locationFailure!.message;
     if (coordinates == null) return 'Getting your location…';
     final accuracy = coordinates!.accuracy;
-    if (accuracy == null || accuracy > kMaximumGpsAccuracyMetres) {
-      return 'GPS accuracy is ${accuracy == null ? 'unavailable' : '±${accuracy.toStringAsFixed(1)} m'}. It must be ±${kMaximumGpsAccuracyMetres.round()} m or better. Retry your location.';
+    if (accuracy == null ||
+        !accuracy.isFinite ||
+        accuracy < 0 ||
+        accuracy > maximumAccuracy) {
+      return 'GPS accuracy is ${accuracy == null ? 'unavailable' : '±${accuracy.toStringAsFixed(1)} m'}. It must be ±${maximumAccuracy.round()} m or better. Retry your location.';
     }
     if (fence != null && !fence!.isInside) {
       return 'Estimated distance is ${formatDistance(fence!.distanceFromCentre)} with ±${accuracy.toStringAsFixed(1)} m accuracy. Approved WFH/remote staff may continue; onsite punches must be within the approved boundary.';
@@ -86,6 +94,8 @@ class PunchController {
       return PunchPreparation(
         isClockingIn: isClockingIn,
         coordinates: coordinates,
+        maximumAccuracy:
+            geofence.maximumAccuracyInMeters ?? kMaximumGpsAccuracyMetres,
         fence: evaluateFence(
           fenceLatitude: geofence.latitude,
           fenceLongitude: geofence.longitude,
@@ -103,14 +113,17 @@ class PunchController {
   }
 
   /// Sends the punch, then drops the screens whose data it just changed.
-  Future<void> submit(PunchPreparation preparation) async {
+  Future<String?> submit(PunchPreparation preparation) async {
     if (preparation.faceImage == null || preparation.faceImage!.isEmpty) {
-      throw const ApiUnknown('Camera evidence is required. Take and submit a face photo first.');
+      throw const ApiUnknown(
+        'Camera evidence is required. Take and submit a face photo first.',
+      );
     }
     final dio = _ref.read(apiClientProvider).dio;
     final path = preparation.isClockingIn
         ? '/attendance/clock-in/'
         : '/attendance/clock-out/';
+    String? warning;
 
     try {
       final response = await dio.post<dynamic>(
@@ -120,7 +133,8 @@ class PunchController {
             'latitude': preparation.coordinates!.latitude,
             'longitude': preparation.coordinates!.longitude,
             'accuracy': preparation.coordinates!.accuracy,
-            'location_timestamp': preparation.coordinates!.capturedAt?.millisecondsSinceEpoch,
+            'location_timestamp':
+                preparation.coordinates!.capturedAt?.millisecondsSinceEpoch,
           },
           'face_image': MultipartFile.fromBytes(
             preparation.faceImage ?? Uint8List(0),
@@ -134,6 +148,10 @@ class PunchController {
       final refused = body is Map ? body['error'] : null;
       if (refused is String && refused.trim().isNotEmpty) {
         throw ApiUnknown(refused.trim());
+      }
+      final notice = body is Map ? body['warning'] : null;
+      if (notice is String && notice.trim().isNotEmpty) {
+        warning = notice.trim();
       }
     } on DioException catch (e) {
       final failure = e.error;
@@ -153,6 +171,7 @@ class PunchController {
     // Home and attendance both show punch state; neither is right any more.
     _ref.invalidate(homeProvider);
     _ref.invalidate(attendanceOverviewProvider);
+    return warning;
   }
 
   /// True when a fresh home read still has an open punch.

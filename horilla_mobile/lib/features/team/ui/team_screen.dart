@@ -9,7 +9,9 @@ import '../../../core/theme/tokens.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_primitives.dart';
 import '../../../shared/widgets/app_top_bar.dart';
+import '../../../shared/widgets/empty_state_illustration.dart';
 import '../../../shared/widgets/error_state_card.dart';
+import '../../../shared/widgets/pressable.dart';
 import '../../approvals/data/approvals_controller.dart';
 import '../../employee/data/employee_models.dart';
 import '../../employee/ui/directory_screen.dart';
@@ -55,25 +57,51 @@ class TeamScreen extends ConsumerWidget {
                 ref.invalidate(approvalsProvider);
                 return ref.refresh(teamTodayProvider.future);
               },
-              child: switch (team) {
-                AsyncValue(:final value?) => _TeamBody(team: value),
-                AsyncValue(:final error?) => ErrorStateCard(
-                  failure: error is ApiFailure ? error : const ApiUnknown(),
-                  onRetry: () => ref.invalidate(teamTodayProvider),
-                ),
-                _ => ListView(
-                  padding: const EdgeInsets.all(AppSpace.screen),
-                  children: const [
-                    AppCard.skeleton(height: 92),
-                    SizedBox(height: AppSpace.x16),
-                    AppCard.skeleton(height: 220),
-                  ],
-                ),
-              },
+              child: _body(context, ref, team),
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _body(
+    BuildContext context,
+    WidgetRef ref,
+    AsyncValue<TeamToday> team,
+  ) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final Widget child;
+    final Key key;
+
+    if (team case AsyncValue(:final value?)) {
+      key = ValueKey('team-data-${value.members.isEmpty}');
+      child = _TeamBody(team: value);
+    } else if (team case AsyncValue(:final error?)) {
+      key = const ValueKey('team-error');
+      child = ErrorStateCard(
+        failure: error is ApiFailure ? error : const ApiUnknown(),
+        onRetry: () => ref.invalidate(teamTodayProvider),
+      );
+    } else {
+      key = const ValueKey('team-loading');
+      child = ListView(
+        padding: const EdgeInsets.all(AppSpace.screen),
+        children: const [
+          AppCard.skeleton(height: 92),
+          SizedBox(height: AppSpace.x16),
+          AppCard.skeleton(height: 220),
+        ],
+      );
+    }
+
+    return AnimatedSwitcher(
+      duration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      child: KeyedSubtree(key: key, child: child),
     );
   }
 }
@@ -90,10 +118,26 @@ class _TeamBody extends StatelessWidget {
         padding: const EdgeInsets.all(AppSpace.screen),
         children: [
           AppCard(
-            child: Text(
-              'No one reports to you yet. Your team appears here once HR '
-              'sets you as their reporting manager.',
-              style: AppText.body,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const EmptyStateIllustration(kind: EmptyStateKind.noMatches),
+                const SizedBox(width: AppSpace.x14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const EyebrowLabel('No matches'),
+                      const SizedBox(height: AppSpace.x6),
+                      Text(
+                        'No one reports to you yet. Your team appears here '
+                        'once HR sets you as their reporting manager.',
+                        style: AppText.body,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -170,55 +214,67 @@ class _MemberRow extends StatelessWidget {
       _ => member.jobPosition ?? member.state.label,
     };
 
-    return InkWell(
-      onTap: () => showProfileSheet(
-        context,
-        DirectoryEntry(
-          id: member.id,
-          firstName: member.name,
-          lastName: '',
-          jobPosition: member.jobPosition,
+    return Semantics(
+      button: true,
+      label: member.name,
+      excludeSemantics: true,
+      child: Pressable(
+        scale: 0.99,
+        onTap: () => showProfileSheet(
+          context,
+          DirectoryEntry(
+            id: member.id,
+            firstName: member.name,
+            lastName: '',
+            jobPosition: member.jobPosition,
+          ),
         ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpace.x16,
-          vertical: AppSpace.x12,
-        ),
-        child: Row(
-          children: [
-            AppAvatar.toned(name: member.name, size: 36),
-            const SizedBox(width: AppSpace.x12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    member.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.cardTitle.copyWith(fontSize: 14),
-                  ),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.meta,
-                  ),
-                ],
-              ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: kMinHitTarget),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.x16,
+              vertical: AppSpace.x12,
             ),
-            const SizedBox(width: AppSpace.x8),
-            if (member.clockIn != null)
-              Text(member.clockIn!, style: AppText.mono.copyWith(fontSize: 12))
-            else
-              StatusChip(
-                member.state.label,
-                tone: member.state == TeamState.onLeave
-                    ? StatusTone.warning
-                    : StatusTone.danger,
-              ),
-          ],
+            child: Row(
+              children: [
+                AppAvatar.toned(name: member.name, size: 36),
+                const SizedBox(width: AppSpace.x12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        member.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.cardTitle.copyWith(fontSize: 14),
+                      ),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.meta,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpace.x8),
+                if (member.clockIn != null)
+                  Text(
+                    member.clockIn!,
+                    style: AppText.mono.copyWith(fontSize: 12),
+                  )
+                else
+                  StatusChip(
+                    member.state.label,
+                    tone: member.state == TeamState.onLeave
+                        ? StatusTone.warning
+                        : StatusTone.danger,
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
     );
