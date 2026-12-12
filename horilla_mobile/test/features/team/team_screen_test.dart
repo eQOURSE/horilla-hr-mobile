@@ -6,16 +6,16 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:horilla_mobile/core/auth/session.dart';
-import 'package:horilla_mobile/core/theme/app_theme.dart';
-import 'package:horilla_mobile/features/approvals/data/approval_models.dart';
-import 'package:horilla_mobile/features/approvals/data/approvals_controller.dart';
-import 'package:horilla_mobile/features/auth/data/auth_models.dart';
-import 'package:horilla_mobile/features/employee/data/employee_api.dart';
-import 'package:horilla_mobile/features/team/data/team_api.dart';
-import 'package:horilla_mobile/features/team/data/team_models.dart';
-import 'package:horilla_mobile/features/team/ui/team_screen.dart';
-import 'package:horilla_mobile/l10n/app_localizations.dart';
+import 'package:eqourse_work/core/auth/session.dart';
+import 'package:eqourse_work/core/theme/app_theme.dart';
+import 'package:eqourse_work/features/approvals/data/approval_models.dart';
+import 'package:eqourse_work/features/approvals/data/approvals_controller.dart';
+import 'package:eqourse_work/features/auth/data/auth_models.dart';
+import 'package:eqourse_work/features/employee/data/employee_api.dart';
+import 'package:eqourse_work/features/team/data/team_api.dart';
+import 'package:eqourse_work/features/team/data/team_models.dart';
+import 'package:eqourse_work/features/team/ui/team_screen.dart';
+import 'package:eqourse_work/l10n/app_localizations.dart';
 
 class _Session extends SessionController {
   _Session(this.role);

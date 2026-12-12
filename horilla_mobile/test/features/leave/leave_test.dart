@@ -6,7 +6,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:horilla_mobile/features/leave/data/leave_models.dart';
+import 'package:eqourse_work/features/leave/data/leave_models.dart';
 
 LeaveApplication application({
   DateTime? start,

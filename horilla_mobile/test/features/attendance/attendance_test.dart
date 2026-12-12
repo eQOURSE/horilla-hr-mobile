@@ -13,13 +13,13 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:horilla_mobile/core/api/api_failure.dart';
-import 'package:horilla_mobile/core/theme/app_theme.dart';
-import 'package:horilla_mobile/features/attendance/data/attendance_api.dart';
-import 'package:horilla_mobile/features/attendance/data/attendance_models.dart';
-import 'package:horilla_mobile/features/attendance/ui/attendance_screen.dart';
-import 'package:horilla_mobile/l10n/app_localizations.dart';
-import 'package:horilla_mobile/shared/widgets/app_card.dart';
+import 'package:eqourse_work/core/api/api_failure.dart';
+import 'package:eqourse_work/core/theme/app_theme.dart';
+import 'package:eqourse_work/features/attendance/data/attendance_api.dart';
+import 'package:eqourse_work/features/attendance/data/attendance_models.dart';
+import 'package:eqourse_work/features/attendance/ui/attendance_screen.dart';
+import 'package:eqourse_work/l10n/app_localizations.dart';
+import 'package:eqourse_work/shared/widgets/app_card.dart';
 
 AttendanceOverview sample({
   HourAccount? account,

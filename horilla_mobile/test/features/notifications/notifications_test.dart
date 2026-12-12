@@ -6,7 +6,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:horilla_mobile/features/notifications/data/notification_models.dart';
+import 'package:eqourse_work/features/notifications/data/notification_models.dart';
 
 void main() {
   group('parsing', () {

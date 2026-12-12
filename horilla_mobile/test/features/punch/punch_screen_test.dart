@@ -18,12 +18,12 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:horilla_mobile/core/theme/app_theme.dart';
-import 'package:horilla_mobile/features/home/data/home_models.dart';
-import 'package:horilla_mobile/features/punch/data/punch_controller.dart';
-import 'package:horilla_mobile/features/punch/ui/punch_screen.dart';
-import 'package:horilla_mobile/l10n/app_localizations.dart';
-import 'package:horilla_mobile/shared/widgets/hold_to_confirm_button.dart';
+import 'package:eqourse_work/core/theme/app_theme.dart';
+import 'package:eqourse_work/features/home/data/home_models.dart';
+import 'package:eqourse_work/features/punch/data/punch_controller.dart';
+import 'package:eqourse_work/features/punch/ui/punch_screen.dart';
+import 'package:eqourse_work/l10n/app_localizations.dart';
+import 'package:eqourse_work/shared/widgets/hold_to_confirm_button.dart';
 
 /// Public API only: PunchController's network call is private to the app's
 /// library, so faking it here can't accidentally exercise it.

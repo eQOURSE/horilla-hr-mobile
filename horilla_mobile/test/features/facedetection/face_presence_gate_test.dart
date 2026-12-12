@@ -6,7 +6,7 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
-import 'package:horilla_mobile/features/facedetection/ui/face_presence_gate.dart';
+import 'package:eqourse_work/features/facedetection/ui/face_presence_gate.dart';
 
 void main() {
   group('isSupportedCameraFrame', () {

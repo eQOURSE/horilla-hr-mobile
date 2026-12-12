@@ -12,13 +12,13 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:horilla_mobile/core/api/api_client.dart';
-import 'package:horilla_mobile/core/api/api_failure.dart';
-import 'package:horilla_mobile/core/auth/session.dart';
-import 'package:horilla_mobile/core/auth/token_store.dart';
-import 'package:horilla_mobile/features/home/data/home_models.dart';
-import 'package:horilla_mobile/features/punch/data/location_service.dart';
-import 'package:horilla_mobile/features/punch/data/punch_controller.dart';
+import 'package:eqourse_work/core/api/api_client.dart';
+import 'package:eqourse_work/core/api/api_failure.dart';
+import 'package:eqourse_work/core/auth/session.dart';
+import 'package:eqourse_work/core/auth/token_store.dart';
+import 'package:eqourse_work/features/home/data/home_models.dart';
+import 'package:eqourse_work/features/punch/data/location_service.dart';
+import 'package:eqourse_work/features/punch/data/punch_controller.dart';
 
 class FakeLocation implements LocationService {
   FakeLocation.at(this._coordinates) : _failure = null;
