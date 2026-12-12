@@ -35,10 +35,10 @@ void main() {
       });
 
       test('wrong face fails even with valid onsite GPS', () {
-        const faceMatch = false;
+        bool faceMatch() => false;
 
         expect(
-          faceMatch &&
+          faceMatch() &&
               isWithinAccuracyBoundary(distanceFromOffice: 75, accuracy: 25),
           isFalse,
         );

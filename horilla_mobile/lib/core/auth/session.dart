@@ -127,10 +127,11 @@ class SessionController extends Notifier<Session?> {
     final api = ref.read(authApiProvider);
     await api.probe(host);
     final result = await api.signInWithGoogle(host: host, idToken: idToken);
-    if (!result.hasMobileApi)
+    if (!result.hasMobileApi) {
       throw const ApiIncompatibleServer(
         'Signed in, but this eQOURSE Work server is missing the mobile API. It needs updating before the app can use it.',
       );
+    }
     await ref
         .read(tokenStoreProvider)
         .write(

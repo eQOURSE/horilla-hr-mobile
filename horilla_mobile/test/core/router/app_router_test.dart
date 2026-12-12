@@ -13,7 +13,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:eqourse_work/core/router/app_router.dart';
 import 'package:eqourse_work/core/theme/app_theme.dart';
 import 'package:eqourse_work/l10n/app_localizations.dart';
-import 'package:eqourse_work/core/scope.dart';
 import 'package:eqourse_work/features/shell/ui/app_shell.dart';
 import 'package:eqourse_work/shared/widgets/app_bottom_nav.dart';
 
