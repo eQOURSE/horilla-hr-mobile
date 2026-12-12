@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -88,7 +89,11 @@ class _AssetRequestScreenState extends ConsumerState<AssetRequestScreen> {
       backgroundColor: AppColors.bg,
       body: Column(
         children: [
-          AppTopBar(title: 'Request an asset', onBack: () => context.pop()),
+          AppTopBar(
+            title: 'Request an asset',
+            onBack: () =>
+                context.canPop() ? context.pop() : context.go('/requests'),
+          ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(
@@ -126,11 +131,30 @@ class _AssetRequestScreenState extends ConsumerState<AssetRequestScreen> {
                       ],
                     );
                   },
-                  error: (error, _) => Text(
-                    error is ApiFailure
-                        ? error.message
-                        : 'Could not load categories.',
-                    style: AppText.meta.copyWith(color: AppColors.danger),
+                  error: (error, _) => AppCard(
+                    background: AppColors.dangerBg,
+                    borderColor: AppColors.dangerBorder,
+                    padding: const EdgeInsets.all(AppSpace.x12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          error is ApiFailure
+                              ? error.message
+                              : 'Could not load categories.',
+                          style: AppText.meta.copyWith(color: AppColors.danger),
+                        ),
+                        const SizedBox(height: AppSpace.x10),
+                        AppButton(
+                          label: 'Retry',
+                          compact: true,
+                          expand: false,
+                          tone: AppButtonTone.quiet,
+                          onPressed: () =>
+                              ref.invalidate(assetCategoryOptionsProvider),
+                        ),
+                      ],
+                    ),
                   ),
                   loading: () => const SizedBox(
                     height: 40,
@@ -226,9 +250,15 @@ class _CategoryChip extends StatelessWidget {
       label: '${category.name}, ${category.available} available',
       excludeSemantics: true,
       child: Pressable(
-        onTap: onTap,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
         child: Container(
-          constraints: const BoxConstraints(minHeight: 40),
+          constraints: const BoxConstraints(
+            minHeight: kMinHitTarget,
+            minWidth: kMinHitTarget,
+          ),
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.x14),
           decoration: BoxDecoration(
             color: selected ? AppColors.brandTint : AppColors.surface,

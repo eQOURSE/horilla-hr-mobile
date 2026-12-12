@@ -5,12 +5,13 @@ import 'package:intl/intl.dart';
 
 import '../../../core/api/api_failure.dart';
 import '../../../core/theme/tokens.dart';
+import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_primitives.dart';
+import '../../../shared/widgets/app_top_bar.dart';
 import '../../../shared/widgets/error_state_card.dart';
 import '../data/payroll_api.dart';
 import '../data/payroll_models.dart';
-import '../../../shared/widgets/app_top_bar.dart';
 
 class PayslipDetailScreen extends ConsumerWidget {
   const PayslipDetailScreen({super.key, required this.payslipId});
@@ -33,28 +34,52 @@ class PayslipDetailScreen extends ConsumerWidget {
                 : DateFormat('MMMM yyyy').format(loaded.summary.endDate),
             onBack: () => context.pop(),
           ),
-          Expanded(child: _body(ref, payslip, symbol)),
+          Expanded(
+            child: RefreshIndicator(
+              color: AppColors.brandStrong,
+              onRefresh: () async =>
+                  ref.refresh(payslipProvider(payslipId).future),
+              child: _body(context, ref, payslip, symbol),
+            ),
+          ),
         ],
       ),
     );
   }
 
   Widget _body(
+    BuildContext context,
     WidgetRef ref,
     AsyncValue<PayslipDetail> payslip,
     String? symbol,
   ) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final data = payslip.value;
-    if (data != null) return _DetailBody(detail: data, symbol: symbol);
-
-    final error = payslip.error;
-    if (error != null) {
-      return ErrorStateCard(
+    final Widget child;
+    final Key key;
+    if (data != null) {
+      key = const ValueKey('payslip-data');
+      child = _DetailBody(detail: data, symbol: symbol);
+    } else if (payslip.error != null) {
+      final error = payslip.error;
+      key = const ValueKey('payslip-error');
+      child = ErrorStateCard(
         failure: error is ApiFailure ? error : const ApiUnknown(),
         onRetry: () => ref.invalidate(payslipProvider(payslipId)),
       );
+    } else {
+      key = const ValueKey('payslip-loading');
+      child = const _DetailSkeleton();
     }
-    return const _DetailSkeleton();
+
+    return AnimatedSwitcher(
+      duration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      child: KeyedSubtree(key: key, child: child),
+    );
   }
 }
 
@@ -127,9 +152,15 @@ class _DetailBody extends StatelessWidget {
         const SizedBox(height: AppSpace.x16),
         Text(
           'Paid days are derived from your hour account. If something looks '
-          'wrong, raise it with payroll through the helpdesk rather than '
-          'here.',
+          'wrong, raise it with payroll in Helpdesk.',
           style: AppText.meta,
+        ),
+        const SizedBox(height: AppSpace.x12),
+        AppButton(
+          label: 'Ask payroll in Helpdesk',
+          tone: AppButtonTone.quiet,
+          icon: Icons.support_agent_outlined,
+          onPressed: () => context.push('/requests/helpdesk'),
         ),
       ],
     );

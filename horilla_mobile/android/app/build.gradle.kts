@@ -43,7 +43,7 @@ android {
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
-        targetSdk = 35
+        targetSdk = 36
         // From pubspec (version: 2.0.0+12) rather than hardcoded: these had
         // drifted to 1.0.3/9 while pubspec said 1.0.10+11, and a release
         // needs one source of truth. versionCode must only ever increase --
@@ -97,11 +97,6 @@ kotlin {
 dependencies {
 //    implementation("com.regula.face:api:6.1.3163")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
-    implementation("com.google.mlkit:text-recognition:16.0.0")
-    implementation("com.google.mlkit:text-recognition-chinese:16.0.0")
-    implementation("com.google.mlkit:text-recognition-devanagari:16.0.0")
-    implementation("com.google.mlkit:text-recognition-japanese:16.0.0")
-    implementation("com.google.mlkit:text-recognition-korean:16.0.0")
     // Add your other dependencies here
 }
 

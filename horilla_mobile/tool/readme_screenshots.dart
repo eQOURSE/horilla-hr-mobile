@@ -17,8 +17,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:horilla_mobile/app.dart';
-import 'package:horilla_mobile/main_preview.dart';
+import 'package:eqourse_work/app.dart';
+import 'package:eqourse_work/main_preview.dart';
 
 const _shots = {
   'home': '/home',

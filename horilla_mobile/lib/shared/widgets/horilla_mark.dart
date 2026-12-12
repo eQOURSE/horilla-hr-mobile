@@ -39,14 +39,16 @@ class HorillaLockup extends StatelessWidget {
         children: [
           const HorillaMark(size: 52),
           const SizedBox(width: AppSpace.x12),
-          // Fixed size: the wordmark is artwork, not reading text, and at 2x
-          // it ran 72pt off the screen. The name is in the label above.
-          MediaQuery.withNoTextScaling(
-            child: Text(
-              'eQOURSE Work',
-              style: AppText.appBarTitle.copyWith(
-                fontSize: 26,
-                letterSpacing: -0.8,
+          // The wordmark uses the brand's fixed text size and can wrap
+          // when the available width is narrow.
+          Flexible(
+            child: MediaQuery.withNoTextScaling(
+              child: Text(
+                'eQOURSE Work',
+                style: AppText.appBarTitle.copyWith(
+                  fontSize: 26,
+                  letterSpacing: -0.8,
+                ),
               ),
             ),
           ),

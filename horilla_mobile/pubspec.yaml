@@ -8,7 +8,7 @@ publish_to: 'none'
 # was a reliable record. 17 clears the highest version actually observed.
 # Confirm against the Play Console before the first store upload; a device
 # sample is a floor, not proof of the maximum.
-version: 2.0.0+17
+version: 2.0.1+31
 
 environment:
   sdk: ^3.9.0
@@ -45,6 +45,7 @@ dependencies:
   intl: ^0.20.2
   package_info_plus: ^8.3.1
   google_sign_in: ^6.2.2
+  url_launcher: ^6.3.2
 
 # path_provider_android 2.3.x pulls in `jni`, which adds a CMake/NDK native
 # build to every Android build. Nothing here needs JNI -- it arrives
@@ -63,6 +64,9 @@ dev_dependencies:
   shared_preferences_platform_interface: ^2.4.2
 
 flutter:
+  config:
+    # Use the iOS Podfile's foreground-only location permission setting.
+    enable-swift-package-manager: false
   uses-material-design: true
   generate: true
 

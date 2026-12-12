@@ -10,27 +10,92 @@ class RequestsApi {
 
   final Dio _dio;
 
+  String _timedRequestPath(bool shortBreak) =>
+      shortBreak ? '/attendance/short-breaks/' : '/attendance/flexible-wfh/';
+
+  Future<Map<String, dynamic>> fetchFlexibleWFH({
+    bool shortBreak = false,
+  }) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        _timedRequestPath(shortBreak),
+      );
+      return response.data ?? const {};
+    } on DioException catch (e) {
+      final failure = e.error;
+      throw failure is ApiFailure ? failure : const ApiUnknown();
+    }
+  }
+
+  Future<void> requestFlexibleWFH(
+    DateTime startsAt,
+    DateTime endsAt, {
+    String? breakReason,
+  }) async {
+    try {
+      await _dio.post<dynamic>(
+        _timedRequestPath(breakReason != null),
+        data: {
+          'starts_at': startsAt.toUtc().toIso8601String(),
+          'ends_at': endsAt.toUtc().toIso8601String(),
+          'reason': ?breakReason,
+        },
+      );
+    } on DioException catch (e) {
+      final failure = e.error;
+      throw failure is ApiFailure ? failure : const ApiUnknown();
+    }
+  }
+
+  Future<void> reviewFlexibleWFH(
+    int id,
+    String decision, {
+    bool shortBreak = false,
+  }) async {
+    try {
+      await _dio.post<dynamic>(
+        '${_timedRequestPath(shortBreak)}$id/',
+        data: {'decision': decision},
+      );
+    } on DioException catch (e) {
+      final failure = e.error;
+      throw failure is ApiFailure ? failure : const ApiUnknown();
+    }
+  }
+
   /// Four endpoints, one list.
   ///
   /// They are fetched concurrently, and a failure in any one does not take
   /// the screen down: a person with three shift requests should still see
-  /// them when the asset service is unhappy. A partial list is far more
-  /// useful than an error page, and the alternative -- all-or-nothing --
-  /// makes the whole tab hostage to the least reliable endpoint.
+  /// them when the asset service is unhappy. If every endpoint fails, the
+  /// first [ApiFailure] is thrown so the screen can show an error and retry.
   Future<RequestInbox> fetchInbox() async {
-    final results = await Future.wait([
-      _collect(
+    final sources = <(String, WorkRequest? Function(Object?))>[
+      (
         '/base/shift-requests/',
         (v) => WorkRequest.fromShiftLike(v, RequestKind.shift),
       ),
-      _collect(
+      (
         '/base/worktype-requests/',
         (v) => WorkRequest.fromShiftLike(v, RequestKind.workType),
       ),
-      _collect('/asset/asset-requests/', WorkRequest.fromAssetRequest),
+      ('/asset/asset-requests/', WorkRequest.fromAssetRequest),
       // Note the spelling: the server's route really is "reimbusement".
-      _collect('/payroll/reimbusement/', WorkRequest.fromReimbursement),
-    ]);
+      ('/payroll/reimbusement/', WorkRequest.fromReimbursement),
+    ];
+
+    final failures = <ApiFailure>[];
+    final results = await Future.wait(
+      sources.map((s) async {
+        try {
+          return await _list(s.$1, s.$2);
+        } on ApiFailure catch (f) {
+          failures.add(f);
+          return const <WorkRequest>[];
+        }
+      }),
+    );
+    if (failures.length == sources.length) throw failures.first;
 
     final merged = results.expand((r) => r).toList()
       // Newest first, and anything undated last rather than pinned to the top
@@ -43,20 +108,6 @@ class RequestsApi {
       });
 
     return RequestInbox(requests: merged);
-  }
-
-  Future<List<WorkRequest>> _collect(
-    String path,
-    WorkRequest? Function(Object?) parse,
-  ) async {
-    try {
-      final response = await _dio.get<dynamic>(path);
-      return _items(response.data, parse);
-    } on DioException {
-      // Deliberately swallowed -- see fetchInbox. One unavailable request
-      // type must not blank the others.
-      return const [];
-    }
   }
 
   // --- lookups for the create screens ---------------------------------
@@ -198,4 +249,15 @@ final assetCategoryOptionsProvider = FutureProvider<List<AssetCategoryOption>>((
   ref,
 ) {
   return ref.watch(requestsApiProvider).fetchAssetCategories();
+});
+
+final canRequestFlexibleWfhProvider = FutureProvider.autoDispose<bool>((
+  ref,
+) async {
+  try {
+    final data = await ref.watch(requestsApiProvider).fetchFlexibleWFH();
+    return data['can_request'] == true;
+  } on ApiFailure {
+    return false;
+  }
 });

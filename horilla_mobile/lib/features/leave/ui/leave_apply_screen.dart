@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -33,6 +34,7 @@ class _LeaveApplyScreenState extends ConsumerState<LeaveApplyScreen> {
   final _reason = TextEditingController();
 
   LeaveBalance? _selected;
+  String _payPreference = 'balance';
   DateTime? _start;
   DateTime? _end;
   LeaveBreakdown _startBreakdown = LeaveBreakdown.fullDay;
@@ -62,12 +64,14 @@ class _LeaveApplyScreenState extends ConsumerState<LeaveApplyScreen> {
       // A single day has one part; the end mirrors it.
       endBreakdown: single ? _startBreakdown : _endBreakdown,
       reason: _reason.text.trim(),
+      payPreference: selected.usesSharedBalance ? _payPreference : null,
     );
   }
 
   /// Tap a start day, then an end day. A tap before the start, or after a
   /// complete range, begins a new range -- the prototype's rule.
   void _pickDay(DateTime day) {
+    HapticFeedback.selectionClick();
     setState(() {
       final start = _start;
       if (start == null || _end != null || day.isBefore(start)) {
@@ -124,7 +128,13 @@ class _LeaveApplyScreenState extends ConsumerState<LeaveApplyScreen> {
                 ref.invalidate(leaveOverviewProvider);
               },
       );
-      if (mounted) context.pop(true);
+      if (mounted) {
+        if (context.canPop()) {
+          context.pop(true);
+        } else {
+          context.go('/time/leave');
+        }
+      }
     } on ApiFailure catch (failure) {
       if (!mounted) return;
       setState(() {
@@ -143,7 +153,8 @@ class _LeaveApplyScreenState extends ConsumerState<LeaveApplyScreen> {
   @override
   Widget build(BuildContext context) {
     final overview = ref.watch(leaveOverviewProvider).value;
-    final balances = overview?.balances ?? const <LeaveBalance>[];
+    final balanceState = ref.watch(leaveBalancesProvider);
+    final balances = balanceState.value ?? const <LeaveBalance>[];
     final holidays = overview?.holidays ?? const <Holiday>[];
     _selected ??= balances.isEmpty ? null : balances.first;
     final application = _application;
@@ -153,7 +164,11 @@ class _LeaveApplyScreenState extends ConsumerState<LeaveApplyScreen> {
       backgroundColor: AppColors.bg,
       body: Column(
         children: [
-          AppTopBar(title: 'Apply for leave', onBack: () => context.pop()),
+          AppTopBar(
+            title: 'Apply for leave',
+            onBack: () =>
+                context.canPop() ? context.pop() : context.go('/time/leave'),
+          ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(
@@ -170,11 +185,61 @@ class _LeaveApplyScreenState extends ConsumerState<LeaveApplyScreen> {
 
                 const _Heading('Leave type'),
                 const SizedBox(height: AppSpace.x10),
-                _TypeGrid(
-                  balances: balances,
-                  selected: _selected,
-                  onSelect: (b) => setState(() => _selected = b),
-                ),
+                if (balanceState.hasError)
+                  AppCard(
+                    background: AppColors.dangerBg,
+                    borderColor: AppColors.dangerBorder,
+                    padding: const EdgeInsets.all(AppSpace.x12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          balanceState.error is ApiFailure
+                              ? (balanceState.error as ApiFailure).message
+                              : 'Could not load leave types.',
+                          style: AppText.meta.copyWith(color: AppColors.danger),
+                        ),
+                        const SizedBox(height: AppSpace.x10),
+                        AppButton(
+                          label: 'Retry',
+                          compact: true,
+                          expand: false,
+                          tone: AppButtonTone.quiet,
+                          onPressed: () =>
+                              ref.invalidate(leaveBalancesProvider),
+                        ),
+                      ],
+                    ),
+                  )
+                else if (balanceState.isLoading && balances.isEmpty)
+                  const Row(
+                    children: [
+                      Expanded(
+                        child: SkeletonBar(
+                          width: double.infinity,
+                          height: 64,
+                          radius: 18,
+                        ),
+                      ),
+                      SizedBox(width: AppSpace.x10),
+                      Expanded(
+                        child: SkeletonBar(
+                          width: double.infinity,
+                          height: 64,
+                          radius: 18,
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  _TypeGrid(
+                    balances: balances,
+                    selected: _selected,
+                    onSelect: (b) {
+                      HapticFeedback.selectionClick();
+                      setState(() => _selected = b);
+                    },
+                  ),
 
                 const SizedBox(height: AppSpace.x20),
                 Row(
@@ -202,34 +267,85 @@ class _LeaveApplyScreenState extends ConsumerState<LeaveApplyScreen> {
                   onPick: _pickDay,
                 ),
 
-                if (_start != null) ...[
-                  const SizedBox(height: AppSpace.x12),
-                  if (single)
-                    _PartChips(
-                      label: null,
-                      value: _startBreakdown,
-                      onChanged: (v) => setState(() => _startBreakdown = v),
-                    )
-                  else ...[
-                    _PartChips(
-                      label: 'First day',
-                      value: _startBreakdown,
-                      onChanged: (v) => setState(() => _startBreakdown = v),
-                    ),
-                    const SizedBox(height: AppSpace.x8),
-                    _PartChips(
-                      label: 'Last day',
-                      value: _endBreakdown,
-                      onChanged: (v) => setState(() => _endBreakdown = v),
-                    ),
-                  ],
-                ],
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeOutCubic,
+                    child: _start == null
+                        ? const SizedBox.shrink(key: ValueKey('no-parts'))
+                        : Padding(
+                            key: ValueKey(
+                              single ? 'single-part' : 'multi-part',
+                            ),
+                            padding: const EdgeInsets.only(top: AppSpace.x12),
+                            child: single
+                                ? _PartChips(
+                                    label: null,
+                                    value: _startBreakdown,
+                                    onChanged: (v) {
+                                      HapticFeedback.selectionClick();
+                                      setState(() => _startBreakdown = v);
+                                    },
+                                  )
+                                : Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      _PartChips(
+                                        label: 'First day',
+                                        value: _startBreakdown,
+                                        onChanged: (v) {
+                                          HapticFeedback.selectionClick();
+                                          setState(() => _startBreakdown = v);
+                                        },
+                                      ),
+                                      const SizedBox(height: AppSpace.x8),
+                                      _PartChips(
+                                        label: 'Last day',
+                                        value: _endBreakdown,
+                                        onChanged: (v) {
+                                          HapticFeedback.selectionClick();
+                                          setState(() => _endBreakdown = v);
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                          ),
+                  ),
+                ),
+
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: (_selected?.usesSharedBalance ?? false)
+                      ? Padding(
+                          padding: const EdgeInsets.only(top: AppSpace.x12),
+                          child: _PayPreferenceCard(
+                            value: _payPreference,
+                            onChanged: (next) {
+                              HapticFeedback.selectionClick();
+                              setState(() => _payPreference = next);
+                            },
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
 
                 const SizedBox(height: AppSpace.x12),
                 _SummaryCard(
                   application: application,
                   balance: _selected,
+                  selectedStart: _start,
+                  selectedEnd: _end,
+                  startBreakdown: _startBreakdown,
+                  endBreakdown: _endBreakdown,
                   holidays: holidays,
+                  payPreference: _payPreference,
                 ),
 
                 const SizedBox(height: AppSpace.x12),
@@ -472,6 +588,7 @@ class _RangeCalendarState extends State<_RangeCalendar> {
     final base = widget.start ?? DateTime.now();
     return DateTime(base.year, base.month);
   }();
+  int _monthDirection = 1;
 
   // Leave can be backdated in Horilla, so a year back; two years ahead.
   late final DateTime _first = () {
@@ -496,7 +613,11 @@ class _RangeCalendarState extends State<_RangeCalendar> {
   void _shift(int months) {
     final next = DateTime(_month.year, _month.month + months);
     if (next.isBefore(_first) || next.isAfter(_last)) return;
-    setState(() => _month = next);
+    HapticFeedback.selectionClick();
+    setState(() {
+      _monthDirection = months >= 0 ? 1 : -1;
+      _month = next;
+    });
   }
 
   @override
@@ -505,6 +626,7 @@ class _RangeCalendarState extends State<_RangeCalendar> {
     final lead = DateTime(_month.year, _month.month).weekday - 1; // Mon = 0
     final start = widget.start;
     final end = widget.end ?? widget.start;
+    final hasRange = start != null && end != null && end.isAfter(start);
     final today = DateTime.now();
 
     return AppCard(
@@ -519,10 +641,16 @@ class _RangeCalendarState extends State<_RangeCalendar> {
                 onTap: () => _shift(-1),
               ),
               Expanded(
-                child: Text(
-                  DateFormat('MMMM yyyy').format(_month),
-                  textAlign: TextAlign.center,
-                  style: AppText.cardTitle.copyWith(fontSize: 14.5),
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeOutCubic,
+                  child: Text(
+                    DateFormat('MMMM yyyy').format(_month),
+                    key: ValueKey(_month),
+                    textAlign: TextAlign.center,
+                    style: AppText.cardTitle.copyWith(fontSize: 14.5),
+                  ),
                 ),
               ),
               _ArrowButton(
@@ -550,46 +678,72 @@ class _RangeCalendarState extends State<_RangeCalendar> {
             ],
           ),
           const SizedBox(height: AppSpace.x6),
-          GridView.count(
-            crossAxisCount: 7,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            // Explicit: with none, the grid applies the status-bar inset it
-            // inherits, which drew a blank band above the first week.
-            padding: EdgeInsets.zero,
-            // Wider than tall, as the handoff draws it; square cells made the
-            // month taller than the screen.
-            childAspectRatio: 1.25,
-            mainAxisSpacing: 2,
-            children: [
-              for (var i = 0; i < lead; i++) const SizedBox.shrink(),
-              for (var n = 1; n <= daysInMonth; n++)
-                () {
-                  final day = DateTime(_month.year, _month.month, n);
-                  final isEnd =
-                      start != null &&
-                      (day == start || (end != null && day == end));
-                  final inRange =
-                      start != null &&
-                      end != null &&
-                      day.isAfter(start) &&
-                      day.isBefore(end);
-                  final holiday = _holidayOn(day);
-                  final isToday =
-                      day.year == today.year &&
-                      day.month == today.month &&
-                      day.day == today.day;
-                  return _DayCell(
-                    day: n,
-                    date: day,
-                    isEnd: isEnd,
-                    inRange: inRange,
-                    isToday: isToday,
-                    holiday: holiday,
-                    onTap: () => widget.onPick(day),
-                  );
-                }(),
-            ],
+          ClipRect(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeOutCubic,
+              transitionBuilder: (child, animation) {
+                final incoming = child.key == ValueKey(_month);
+                final begin = Offset(
+                  incoming ? _monthDirection * 0.14 : -_monthDirection * 0.14,
+                  0,
+                );
+                return SlideTransition(
+                  position: Tween<Offset>(
+                    begin: begin,
+                    end: Offset.zero,
+                  ).animate(animation),
+                  child: FadeTransition(opacity: animation, child: child),
+                );
+              },
+              child: GridView.count(
+                key: ValueKey(_month),
+                crossAxisCount: 7,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                // Explicit: with none, the grid applies the status-bar inset it
+                // inherits, which drew a blank band above the first week.
+                padding: EdgeInsets.zero,
+                // Wider than tall, as the handoff draws it; square cells made the
+                // month taller than the screen.
+                childAspectRatio: 1.25,
+                mainAxisSpacing: 2,
+                children: [
+                  for (var i = 0; i < lead; i++) const SizedBox.shrink(),
+                  for (var n = 1; n <= daysInMonth; n++)
+                    () {
+                      final day = DateTime(_month.year, _month.month, n);
+                      final isStart = start != null && day == start;
+                      final isRangeEnd = end != null && day == end;
+                      final isEnd = isStart || isRangeEnd;
+                      final inRange =
+                          hasRange && day.isAfter(start) && day.isBefore(end);
+                      final col = day.weekday - 1;
+                      final roundLeft = isStart || col == 0 || n == 1;
+                      final roundRight =
+                          isRangeEnd || col == 6 || n == daysInMonth;
+                      final holiday = _holidayOn(day);
+                      final isToday =
+                          day.year == today.year &&
+                          day.month == today.month &&
+                          day.day == today.day;
+                      return _DayCell(
+                        day: n,
+                        date: day,
+                        isEnd: isEnd,
+                        inRange: inRange,
+                        inBand: hasRange && (isEnd || inRange),
+                        roundLeft: roundLeft,
+                        roundRight: roundRight,
+                        isToday: isToday,
+                        holiday: holiday,
+                        onTap: () => widget.onPick(day),
+                      );
+                    }(),
+                ],
+              ),
+            ),
           ),
           if (widget.holidays.any(
             (h) =>
@@ -658,6 +812,9 @@ class _DayCell extends StatelessWidget {
     required this.date,
     required this.isEnd,
     required this.inRange,
+    required this.inBand,
+    required this.roundLeft,
+    required this.roundRight,
     required this.isToday,
     required this.holiday,
     required this.onTap,
@@ -667,6 +824,9 @@ class _DayCell extends StatelessWidget {
   final DateTime date;
   final bool isEnd;
   final bool inRange;
+  final bool inBand;
+  final bool roundLeft;
+  final bool roundRight;
   final bool isToday;
   final String? holiday;
   final VoidCallback onTap;
@@ -688,22 +848,39 @@ class _DayCell extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Container(
-          margin: const EdgeInsets.all(2),
-          decoration: BoxDecoration(
-            color: isEnd
-                ? AppColors.brandStrong
-                : inRange
-                ? AppColors.brandTint
-                : null,
-            borderRadius: BorderRadius.circular(12),
-            border: isToday && !isEnd
-                ? Border.all(color: AppColors.line3)
-                : null,
-          ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
           child: Stack(
             alignment: Alignment.center,
             children: [
+              if (inBand)
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: AppColors.brandTint,
+                      borderRadius: BorderRadius.horizontal(
+                        left: roundLeft
+                            ? const Radius.circular(14)
+                            : Radius.zero,
+                        right: roundRight
+                            ? const Radius.circular(14)
+                            : Radius.zero,
+                      ),
+                    ),
+                  ),
+                ),
+              Positioned.fill(
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 2),
+                  decoration: BoxDecoration(
+                    color: isEnd ? AppColors.brandStrong : null,
+                    borderRadius: BorderRadius.circular(12),
+                    border: isToday && !isEnd && !inRange
+                        ? Border.all(color: AppColors.line3)
+                        : null,
+                  ),
+                ),
+              ),
               MediaQuery.withClampedTextScaling(
                 // Cells are a fixed seventh of the card; past 1.4x the
                 // digits overrun them. The semantics label carries the date
@@ -773,7 +950,10 @@ class _PartChips extends StatelessWidget {
                 child: Pressable(
                   onTap: () => onChanged(option),
                   child: Container(
-                    constraints: const BoxConstraints(minHeight: 36),
+                    constraints: const BoxConstraints(
+                      minHeight: kMinHitTarget,
+                      minWidth: kMinHitTarget,
+                    ),
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     decoration: BoxDecoration(
                       color: option == value
@@ -807,22 +987,121 @@ class _PartChips extends StatelessWidget {
   }
 }
 
+class _PayPreferenceCard extends StatelessWidget {
+  const _PayPreferenceCard({required this.value, required this.onChanged});
+
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpace.x14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const EyebrowLabel('Pay preference'),
+          const SizedBox(height: AppSpace.x8),
+          Row(
+            children: [
+              Expanded(
+                child: _PayChoicePill(
+                  label: 'Use balance first',
+                  selected: value == 'balance',
+                  onTap: () => onChanged('balance'),
+                ),
+              ),
+              const SizedBox(width: AppSpace.x8),
+              Expanded(
+                child: _PayChoicePill(
+                  label: 'Mark unpaid',
+                  selected: value == 'unpaid',
+                  onTap: () => onChanged('unpaid'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.x8),
+          Text(
+            'Days beyond paid balance become unpaid unless HR marks an '
+            'exception.',
+            style: AppText.meta,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PayChoicePill extends StatelessWidget {
+  const _PayChoicePill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Pressable(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.x12,
+          vertical: AppSpace.x10,
+        ),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.ink : AppColors.bg,
+          borderRadius: BorderRadius.circular(AppRadii.field),
+          border: Border.all(color: selected ? AppColors.ink : AppColors.line),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: AppText.meta.copyWith(
+            fontWeight: FontWeight.w600,
+            color: selected ? Colors.white : AppColors.ink2,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The dark live summary: range, estimated days, balance after.
 class _SummaryCard extends StatelessWidget {
   const _SummaryCard({
     required this.application,
     required this.balance,
+    required this.selectedStart,
+    required this.selectedEnd,
+    required this.startBreakdown,
+    required this.endBreakdown,
     required this.holidays,
+    required this.payPreference,
   });
 
   final LeaveApplication? application;
   final LeaveBalance? balance;
+  final DateTime? selectedStart;
+  final DateTime? selectedEnd;
+  final LeaveBreakdown startBreakdown;
+  final LeaveBreakdown endBreakdown;
   final List<Holiday> holidays;
+  final String payPreference;
 
   @override
   Widget build(BuildContext context) {
     final a = application;
     final b = balance;
+    final start = a?.startDate ?? selectedStart;
+    final end = a?.endDate ?? selectedEnd ?? selectedStart;
 
     final String range;
     final String days;
@@ -830,29 +1109,55 @@ class _SummaryCard extends StatelessWidget {
     final String note;
     var warn = false;
 
-    if (a == null) {
+    if (start == null || end == null) {
       range = 'No dates yet';
       days = '—';
       after = null;
       note = 'Pick dates on the calendar to see the estimate.';
     } else {
       final fmt = DateFormat('d MMM');
-      range = a.startDate == a.endDate
-          ? DateFormat('EEE, d MMM').format(a.startDate)
-          : '${fmt.format(a.startDate)} – ${fmt.format(a.endDate)}';
-      final estimate = a.estimatedDays;
+      range = start == end
+          ? DateFormat('EEE, d MMM').format(start)
+          : '${fmt.format(start)} – ${fmt.format(end)}';
+      final estimate = a != null
+          ? a.estimatedDays
+          : LeaveApplication(
+              leaveTypeId: 0,
+              startDate: start,
+              endDate: end,
+              startBreakdown: startBreakdown,
+              endBreakdown: start == end ? startBreakdown : endBreakdown,
+              reason: '',
+            ).estimatedDays;
       days =
           'About ${formatDays(estimate)} '
           '${estimate == 1 ? 'day' : 'days'}';
-      final left = b == null ? null : b.totalDays - estimate;
+      final shared = b?.usesSharedBalance ?? false;
+      final forceUnpaid = shared && payPreference == 'unpaid';
+      final left = b == null
+          ? null
+          : forceUnpaid
+          ? b.totalDays
+          : b.totalDays - estimate;
       after = left == null ? null : formatDays(left < 0 ? 0 : left);
       final crossed = [
         for (final h in holidays)
-          if (!h.startDate.isBefore(a.startDate) &&
-              !h.startDate.isAfter(a.endDate))
+          if (!h.startDate.isBefore(start) && !h.startDate.isAfter(end))
             '${h.name} (${fmt.format(h.startDate)})',
       ];
-      if (left != null && left < 0) {
+      if (a == null) {
+        note = 'Choose a leave type above to check your balance impact.';
+      } else if (forceUnpaid) {
+        note = 'Marked unpaid — your paid balance stays untouched.';
+      } else if (left != null && left < 0 && shared) {
+        final paid = b!.totalDays < 0 ? 0.0 : b.totalDays;
+        final unpaid = estimate - paid;
+        note = paid <= 0
+            ? 'All ${formatDays(unpaid)} ${unpaid == 1 ? 'day' : 'days'} will '
+                  'be unpaid (no paid balance left).'
+            : 'About ${formatDays(paid)} paid · ${formatDays(unpaid)} unpaid '
+                  '(extra days covered as unpaid).';
+      } else if (left != null && left < 0) {
         warn = true;
         note =
             'More than your ${formatDays(b!.totalDays)}-day balance — '
@@ -874,74 +1179,85 @@ class _SummaryCard extends StatelessWidget {
           '$range. $days.${after == null ? '' : ' Balance after $after.'} '
           '$note',
       excludeSemantics: true,
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: AppColors.ink,
-          borderRadius: BorderRadius.circular(AppRadii.card),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+      child: AnimatedSize(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: AppColors.ink,
+            borderRadius: BorderRadius.circular(AppRadii.card),
+          ),
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeOutCubic,
+            child: Column(
+              key: ValueKey('$range-$days-$after-$warn'),
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        range.toUpperCase(),
-                        style: AppText.eyebrow.copyWith(
-                          color: AppColors.onDark2,
-                        ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            range.toUpperCase(),
+                            style: AppText.eyebrow.copyWith(
+                              color: AppColors.onDark2,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpace.x6),
+                          Text(
+                            days,
+                            style: AppText.statValue.copyWith(
+                              fontSize: 22,
+                              color: AppColors.surface,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: AppSpace.x6),
-                      Text(
-                        days,
-                        style: AppText.statValue.copyWith(
-                          fontSize: 22,
-                          color: AppColors.surface,
-                        ),
+                    ),
+                    if (after != null)
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            'Balance after',
+                            style: AppText.meta.copyWith(
+                              fontSize: 11,
+                              color: AppColors.onDark2,
+                            ),
+                          ),
+                          Text(
+                            after,
+                            style: AppText.mono.copyWith(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              color: warn
+                                  ? AppColors.toastAction
+                                  : AppColors.surface,
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                  ],
+                ),
+                const SizedBox(height: AppSpace.x12),
+                const Divider(height: 1, color: AppColors.onDarkLine),
+                const SizedBox(height: AppSpace.x12),
+                Text(
+                  note,
+                  style: AppText.meta.copyWith(
+                    color: warn ? AppColors.toastAction : AppColors.onDark2,
                   ),
                 ),
-                if (after != null)
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        'Balance after',
-                        style: AppText.meta.copyWith(
-                          fontSize: 11,
-                          color: AppColors.onDark2,
-                        ),
-                      ),
-                      Text(
-                        after,
-                        style: AppText.mono.copyWith(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                          color: warn
-                              ? AppColors.toastAction
-                              : AppColors.surface,
-                        ),
-                      ),
-                    ],
-                  ),
               ],
             ),
-            const SizedBox(height: AppSpace.x12),
-            const Divider(height: 1, color: AppColors.onDarkLine),
-            const SizedBox(height: AppSpace.x12),
-            Text(
-              note,
-              style: AppText.meta.copyWith(
-                color: warn ? AppColors.toastAction : AppColors.onDark2,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

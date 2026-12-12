@@ -7,6 +7,7 @@ import '../../../core/api/host.dart';
 import '../../../core/auth/session.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/utils/external_links.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_inset_field.dart';
 import '../../../shared/widgets/horilla_mark.dart';
@@ -23,8 +24,9 @@ const String kDefaultHost = 'https://work.eqourse.com';
 /// ID, supplied at build time so it is not hard-coded into the repository.
 /// The Android OAuth client ID and release SHA-1 are registered in Google
 /// Cloud; they are not the value used as the server audience.
-const String kGoogleServerClientId =
-    String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
+const String kGoogleServerClientId = String.fromEnvironment(
+  'GOOGLE_SERVER_CLIENT_ID',
+);
 
 class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({super.key, this.onSignedIn});
@@ -43,8 +45,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   final _host = TextEditingController(text: kDefaultHost);
   final _username = TextEditingController();
   final _password = TextEditingController();
+  final _passwordFocus = FocusNode();
 
   bool _busy = false;
+  bool _obscurePassword = true;
   String? _formError;
   String? _hostError;
   String? _usernameError;
@@ -67,6 +71,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     _host.dispose();
     _username.dispose();
     _password.dispose();
+    _passwordFocus.dispose();
     super.dispose();
   }
 
@@ -129,7 +134,11 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   }
 
   Future<void> _signInWithGoogle() async {
-    setState(() { _busy = true; _formError = null; _hostError = null; });
+    setState(() {
+      _busy = true;
+      _formError = null;
+      _hostError = null;
+    });
     try {
       if (kGoogleServerClientId.isEmpty) {
         throw const ApiUnknown(
@@ -143,8 +152,13 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       ).signIn();
       if (account == null) return;
       final token = (await account.authentication).idToken;
-      if (token == null || token.isEmpty) throw const ApiUnknown('Google did not return a verifiable sign-in token.');
-      await ref.read(sessionProvider.notifier).signInWithGoogle(rawHost: _host.text, idToken: token);
+      if (token == null || token.isEmpty)
+        throw const ApiUnknown(
+          'Google did not return a verifiable sign-in token.',
+        );
+      await ref
+          .read(sessionProvider.notifier)
+          .signInWithGoogle(rawHost: _host.text, idToken: token);
       if (mounted) widget.onSignedIn?.call();
     } on ApiFailure catch (failure) {
       if (mounted) setState(() => _formError = failure.message);
@@ -235,19 +249,54 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                     ],
                     const SizedBox(height: AppSpace.x12),
                   ],
-                  AppInsetField(
+                  _SignInInsetField(
                     label: l10n.signInUsernameLabel,
                     controller: _username,
                     errorText: _usernameError,
+                    keyboardType: TextInputType.emailAddress,
+                    textInputAction: TextInputAction.next,
+                    onSubmitted: (_) => _passwordFocus.requestFocus(),
                     autofillHints: const [AutofillHints.username],
                   ),
                   const SizedBox(height: AppSpace.x12),
-                  AppInsetField(
+                  _SignInInsetField(
                     label: l10n.signInPasswordLabel,
                     controller: _password,
-                    obscureText: true,
+                    focusNode: _passwordFocus,
+                    obscureText: _obscurePassword,
                     errorText: _passwordError,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) {
+                      if (!_busy) _submit();
+                    },
                     autofillHints: const [AutofillHints.password],
+                    trailing: Semantics(
+                      button: true,
+                      label: _obscurePassword
+                          ? 'Show password'
+                          : 'Hide password',
+                      excludeSemantics: true,
+                      child: Pressable(
+                        onTap: () => setState(
+                          () => _obscurePassword = !_obscurePassword,
+                        ),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minWidth: kMinHitTarget,
+                            minHeight: kMinHitTarget,
+                          ),
+                          child: Center(
+                            child: Icon(
+                              _obscurePassword
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                              size: 20,
+                              color: AppColors.ink3,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
 
                   const SizedBox(height: AppSpace.x20),
@@ -325,12 +374,156 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       ),
                     ),
                   ),
+                  const SizedBox(height: AppSpace.x4),
+                  Center(
+                    child: Semantics(
+                      button: true,
+                      label: 'Privacy Policy',
+                      excludeSemantics: true,
+                      child: Pressable(
+                        onTap: () async {
+                          final opened = await openPrivacyPolicy();
+                          if (!opened && mounted) {
+                            setState(
+                              () =>
+                                  _formError = 'Could not open Privacy Policy.',
+                            );
+                          }
+                        },
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minHeight: kMinHitTarget,
+                          ),
+                          child: Center(
+                            child: Text(
+                              'Privacy Policy',
+                              style: AppText.meta.copyWith(
+                                color: AppColors.ink3,
+                                decoration: TextDecoration.underline,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _SignInInsetField extends StatefulWidget {
+  const _SignInInsetField({
+    required this.label,
+    required this.controller,
+    this.obscureText = false,
+    this.keyboardType,
+    this.textInputAction,
+    this.onSubmitted,
+    this.focusNode,
+    this.errorText,
+    this.autofillHints,
+    this.trailing,
+  });
+
+  final String label;
+  final TextEditingController controller;
+  final bool obscureText;
+  final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onSubmitted;
+  final FocusNode? focusNode;
+  final String? errorText;
+  final Iterable<String>? autofillHints;
+  final Widget? trailing;
+
+  @override
+  State<_SignInInsetField> createState() => _SignInInsetFieldState();
+}
+
+class _SignInInsetFieldState extends State<_SignInInsetField> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final errorText = widget.errorText;
+    final border = _focused ? AppColors.brandStrong : AppColors.bg;
+    final labelColor = _focused ? AppColors.brandStrong : AppColors.ink4;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Focus(
+          onFocusChange: (focused) => setState(() => _focused = focused),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            padding: EdgeInsets.fromLTRB(
+              AppSpace.x16,
+              AppSpace.x12,
+              widget.trailing == null ? AppSpace.x16 : AppSpace.x8,
+              AppSpace.x12,
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.bg,
+              borderRadius: BorderRadius.circular(AppRadii.field + 2),
+              border: Border.all(
+                color: errorText == null ? border : AppColors.danger,
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.label.toUpperCase(),
+                        style: AppText.eyebrow.copyWith(color: labelColor),
+                      ),
+                      const SizedBox(height: AppSpace.x4),
+                      const SizedBox(height: 2),
+                      TextField(
+                        controller: widget.controller,
+                        focusNode: widget.focusNode,
+                        obscureText: widget.obscureText,
+                        keyboardType: widget.keyboardType,
+                        textInputAction: widget.textInputAction,
+                        onSubmitted: widget.onSubmitted,
+                        autofillHints: widget.autofillHints,
+                        style: AppText.cardTitle.copyWith(
+                          color: AppColors.ink,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        cursorColor: AppColors.brandStrong,
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          contentPadding: EdgeInsets.zero,
+                          border: InputBorder.none,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (widget.trailing != null) widget.trailing!,
+              ],
+            ),
+          ),
+        ),
+        if (errorText != null) ...[
+          const SizedBox(height: AppSpace.x6),
+          Text(
+            errorText,
+            style: AppText.meta.copyWith(color: AppColors.danger),
+          ),
+        ],
+      ],
     );
   }
 }

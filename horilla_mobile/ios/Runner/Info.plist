@@ -24,21 +24,25 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>$(EQOURSE_GOOGLE_IOS_URL_SCHEME)</string>
+			</array>
+		</dict>
+	</array>
+	<key>GIDClientID</key>
+	<string>$(EQOURSE_GOOGLE_IOS_CLIENT_ID)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
-	<key>NSAppTransportSecurity</key>
-	<dict>
-		<key>NSAllowsArbitraryLoads</key>
-		<true/>
-	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>This app requires camera access to capture photos and videos.</string>
+	<string>Take your attendance photo and verify your face when you check in or out.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Use Face ID to unlock eQOURSE Work instead of leaving it open in the background.</string>
-	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>This app requires location access to function properly even when running in the background.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>This app uses your location to provide location-based features.</string>
+	<string>Confirm where you are when you check in or out.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>This app needs microphone access to capture photos and videos.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

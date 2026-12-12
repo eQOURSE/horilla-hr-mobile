@@ -36,15 +36,77 @@ import '../../features/notifications/ui/notifications_screen.dart';
 import '../../features/payroll/ui/payslip_detail_screen.dart';
 import '../../features/payroll/ui/payslips_screen.dart';
 import '../../features/requests/ui/asset_request_screen.dart';
+import '../../features/requests/ui/flexible_wfh_screen.dart';
+import '../../features/requests/ui/helpdesk_screen.dart';
 import '../../features/requests/ui/reimburse_screen.dart';
 import '../../features/requests/ui/requests_screen.dart';
 import '../../features/requests/ui/shift_request_screen.dart';
 import '../../features/shell/ui/app_shell.dart';
 import '../../features/team/ui/team_screen.dart';
 import '../scope.dart';
+import '../theme/tokens.dart';
 import '../../shared/widgets/not_in_this_build_screen.dart';
 
 final _rootKey = GlobalKey<NavigatorState>();
+
+CustomTransitionPage<void> _fadeSlidePage(GoRouterState state, Widget child) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: const Duration(milliseconds: 180),
+    reverseTransitionDuration: const Duration(milliseconds: 180),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      if (MediaQuery.disableAnimationsOf(context)) return child;
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0.04, 0),
+            end: Offset.zero,
+          ).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
+CustomTransitionPage<void> _punchSheetPage(GoRouterState state, Widget child) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+    opaque: false,
+    barrierColor: AppColors.ink.withValues(alpha: 0.72),
+    transitionDuration: const Duration(milliseconds: 240),
+    reverseTransitionDuration: const Duration(milliseconds: 200),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      if (MediaQuery.disableAnimationsOf(context)) return child;
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return FadeTransition(
+        opacity: CurvedAnimation(
+          parent: animation,
+          curve: const Interval(0.0, 0.5, curve: Curves.easeOut),
+        ),
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 1),
+            end: Offset.zero,
+          ).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
+}
 
 /// Screens reachable without a session. Everything else redirects to sign-in.
 const _publicRoutes = {'/signin'};
@@ -83,24 +145,31 @@ GoRouter buildRouter({
       // Tab-bar-hidden, and outside the shell for that reason.
       GoRoute(
         path: '/punch',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           // Passed as extra rather than re-fetched: home already knows the
           // punch state and the fence, and a second fetch here would let the
           // two screens disagree about which way the punch goes.
           final args = state.extra;
-          return PunchScreen(
-            isClockingIn: args is PunchArgs ? args.isClockingIn : true,
-            geofence: args is PunchArgs
-                ? args.geofence
-                : const GeofenceState(enabled: false),
-            today: args is PunchArgs ? args.today : TodayTotals.zero,
-            clockInTime: args is PunchArgs ? args.clockInTime : null,
+          return _punchSheetPage(
+            state,
+            PunchScreen(
+              isClockingIn: args is PunchArgs ? args.isClockingIn : true,
+              geofence: args is PunchArgs
+                  ? args.geofence
+                  : const GeofenceState(enabled: false),
+              today: args is PunchArgs ? args.today : TodayTotals.zero,
+              clockInTime: args is PunchArgs ? args.clockInTime : null,
+              attendancePaused: args is PunchArgs
+                  ? args.attendancePaused
+                  : false,
+            ),
           );
         },
         routes: [
           GoRoute(
             path: 'face-check',
-            builder: (context, state) => const PunchPhotoCaptureScreen(),
+            pageBuilder: (context, state) =>
+                _fadeSlidePage(state, const PunchPhotoCaptureScreen()),
           ),
         ],
       ),
@@ -117,18 +186,25 @@ GoRouter buildRouter({
                 routes: [
                   GoRoute(
                     path: 'notifications',
-                    builder: (context, state) => const NotificationsScreen(),
+                    pageBuilder: (context, state) =>
+                        _fadeSlidePage(state, const NotificationsScreen()),
                   ),
                   GoRoute(
                     path: 'announcements',
-                    builder: (context, state) => const AnnouncementsScreen(),
+                    pageBuilder: (context, state) =>
+                        _fadeSlidePage(state, const AnnouncementsScreen()),
                     routes: [
                       GoRoute(
                         path: ':id',
-                        builder: (context, state) => AnnouncementDetailScreen(
-                          announcementId:
-                              int.tryParse(state.pathParameters['id'] ?? '') ??
-                              0,
+                        pageBuilder: (context, state) => _fadeSlidePage(
+                          state,
+                          AnnouncementDetailScreen(
+                            announcementId:
+                                int.tryParse(
+                                  state.pathParameters['id'] ?? '',
+                                ) ??
+                                0,
+                          ),
                         ),
                       ),
                     ],
@@ -145,30 +221,39 @@ GoRouter buildRouter({
                 routes: [
                   GoRoute(
                     path: 'correction',
-                    builder: (context, state) {
+                    pageBuilder: (context, state) {
                       // The day comes from the row that was tapped; there is
                       // no useful screen here without one.
                       final day = state.extra;
                       if (day is! AttendanceDay) {
-                        return const AttendanceScreen();
+                        return _fadeSlidePage(state, const AttendanceScreen());
                       }
-                      return CorrectionScreen(day: day);
+                      return _fadeSlidePage(state, CorrectionScreen(day: day));
                     },
                   ),
                   GoRoute(
+                    path: 'missed-punch',
+                    pageBuilder: (context, state) =>
+                        _fadeSlidePage(state, const CorrectionScreen()),
+                  ),
+                  GoRoute(
                     path: 'leave',
-                    builder: (context, state) => const LeaveScreen(),
+                    pageBuilder: (context, state) =>
+                        _fadeSlidePage(state, const LeaveScreen()),
                     routes: [
                       // Inside the Time branch, so applying for leave keeps
                       // the Time tab lit -- the handoff's group rule.
                       GoRoute(
                         path: 'apply',
-                        builder: (context, state) => const LeaveApplyScreen(),
+                        pageBuilder: (context, state) =>
+                            _fadeSlidePage(state, const LeaveApplyScreen()),
                       ),
                       GoRoute(
                         path: 'allocation',
-                        builder: (context, state) =>
-                            const LeaveAllocationScreen(),
+                        pageBuilder: (context, state) => _fadeSlidePage(
+                          state,
+                          const LeaveAllocationScreen(),
+                        ),
                       ),
                     ],
                   ),
@@ -189,46 +274,61 @@ GoRouter buildRouter({
                 routes: [
                   GoRoute(
                     path: 'payslips',
-                    builder: (context, state) => Modules.payroll
-                        ? const PayslipsScreen()
-                        : const NotInThisBuildScreen(title: 'Payslips'),
+                    pageBuilder: (context, state) => _fadeSlidePage(
+                      state,
+                      Modules.payroll
+                          ? const PayslipsScreen()
+                          : const NotInThisBuildScreen(title: 'Payslips'),
+                    ),
                     routes: [
                       GoRoute(
                         path: ':id',
-                        builder: (context, state) => Modules.payroll
-                            ? PayslipDetailScreen(
-                                payslipId:
-                                    int.tryParse(
-                                      state.pathParameters['id'] ?? '',
-                                    ) ??
-                                    0,
-                              )
-                            : const NotInThisBuildScreen(title: 'Payslip'),
+                        pageBuilder: (context, state) => _fadeSlidePage(
+                          state,
+                          Modules.payroll
+                              ? PayslipDetailScreen(
+                                  payslipId:
+                                      int.tryParse(
+                                        state.pathParameters['id'] ?? '',
+                                      ) ??
+                                      0,
+                                )
+                              : const NotInThisBuildScreen(title: 'Payslip'),
+                        ),
                       ),
                     ],
                   ),
                   GoRoute(
                     path: 'shift-request',
-                    builder: (context, state) => const ShiftRequestScreen(),
+                    pageBuilder: (context, state) =>
+                        _fadeSlidePage(state, const ShiftRequestScreen()),
+                  ),
+                  GoRoute(
+                    path: 'flexible-wfh',
+                    pageBuilder: (context, state) =>
+                        _fadeSlidePage(state, const FlexibleWFHScreen()),
+                  ),
+                  GoRoute(
+                    path: 'short-breaks',
+                    pageBuilder: (context, state) => _fadeSlidePage(
+                      state,
+                      const FlexibleWFHScreen(shortBreak: true),
+                    ),
                   ),
                   GoRoute(
                     path: 'asset',
-                    builder: (context, state) => const AssetRequestScreen(),
+                    pageBuilder: (context, state) =>
+                        _fadeSlidePage(state, const AssetRequestScreen()),
                   ),
                   GoRoute(
                     path: 'reimburse',
-                    builder: (context, state) => const ReimburseScreen(),
+                    pageBuilder: (context, state) =>
+                        _fadeSlidePage(state, const ReimburseScreen()),
                   ),
-                  // Helpdesk and the ticket thread live here per the
-                  // handoff's nav model, but neither is built -- Modules.
-                  // helpdesk is not consulted because there is no real screen
-                  // yet for it to select. The route exists so a deep link
-                  // here (a push notification, say) explains itself instead
-                  // of the router reporting no match at all.
                   GoRoute(
                     path: 'helpdesk',
-                    builder: (context, state) =>
-                        const NotInThisBuildScreen(title: 'Helpdesk'),
+                    pageBuilder: (context, state) =>
+                        _fadeSlidePage(state, const HelpdeskScreen()),
                   ),
                 ],
               ),
@@ -246,11 +346,13 @@ GoRouter buildRouter({
                 routes: [
                   GoRoute(
                     path: 'approvals',
-                    builder: (context, state) => const ApprovalsScreen(),
+                    pageBuilder: (context, state) =>
+                        _fadeSlidePage(state, const ApprovalsScreen()),
                   ),
                   GoRoute(
                     path: 'directory',
-                    builder: (context, state) => const DirectoryScreen(),
+                    pageBuilder: (context, state) =>
+                        _fadeSlidePage(state, const DirectoryScreen()),
                   ),
                 ],
               ),
@@ -264,11 +366,13 @@ GoRouter buildRouter({
                 routes: [
                   GoRoute(
                     path: 'personal-information',
-                    builder: (context, state) => const PersonalInfoScreen(),
+                    pageBuilder: (context, state) =>
+                        _fadeSlidePage(state, const PersonalInfoScreen()),
                   ),
                   GoRoute(
                     path: 'face-enrolment',
-                    builder: (context, state) => const FaceEnrolmentScreen(),
+                    pageBuilder: (context, state) =>
+                        _fadeSlidePage(state, const FaceEnrolmentScreen()),
                   ),
                 ],
               ),

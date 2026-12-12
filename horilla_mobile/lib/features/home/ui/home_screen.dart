@@ -12,6 +12,7 @@ import '../../../shared/widgets/horilla_mark.dart';
 import '../../../shared/widgets/pressable.dart';
 import '../../../shared/widgets/error_state_card.dart';
 import '../../announcements/ui/announcements_screen.dart';
+import '../../facedetection/ui/face_enrolment_screen.dart';
 import '../../punch/ui/punch_screen.dart';
 import '../data/home_api.dart';
 import '../../approvals/data/approval_models.dart';
@@ -26,13 +27,16 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final home = ref.watch(homeProvider);
+    if (home.value?.needsFaceEnrolment == true) {
+      return FaceEnrolmentScreen(onSaved: () => ref.invalidate(homeProvider));
+    }
 
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: RefreshIndicator(
         color: AppColors.brandStrong,
         onRefresh: () async => ref.refresh(homeProvider.future),
-        child: _body(ref, home),
+        child: _body(context, ref, home),
       ),
     );
   }
@@ -48,19 +52,34 @@ class HomeScreen extends ConsumerWidget {
   ///                    never blanks the screen
   ///   error, no data -> explain it, and offer a way out
   ///   neither        -> genuine first load, so skeletons
-  Widget _body(WidgetRef ref, AsyncValue<HomeData> home) {
+  Widget _body(BuildContext context, WidgetRef ref, AsyncValue<HomeData> home) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final data = home.value;
-    if (data != null) return _HomeBody(data: data);
-
-    final error = home.error;
-    if (error != null) {
-      return ErrorStateCard(
+    final Widget child;
+    final Key key;
+    if (data != null) {
+      key = const ValueKey('home-data');
+      child = _HomeBody(data: data);
+    } else if (home.error != null) {
+      final error = home.error;
+      key = const ValueKey('home-error');
+      child = ErrorStateCard(
         failure: error is ApiFailure ? error : const ApiUnknown(),
         onRetry: () => ref.invalidate(homeProvider),
       );
+    } else {
+      key = const ValueKey('home-loading');
+      child = const _HomeSkeleton();
     }
 
-    return const _HomeSkeleton();
+    return AnimatedSwitcher(
+      duration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      child: KeyedSubtree(key: key, child: child),
+    );
   }
 }
 
@@ -98,9 +117,31 @@ class _HomeBody extends ConsumerWidget {
                     geofence: data.geofence,
                     today: data.today,
                     clockInTime: data.punch.clockInTime,
+                    attendancePaused: data.attendancePaused,
                   ),
                 ),
               ),
+
+              if (data.attendancePaused) ...[
+                const SizedBox(height: AppSpace.x12),
+                const HomeStatusBanner(
+                  icon: Icons.pause_circle_outline,
+                  title: 'Attendance paused',
+                  subtitle:
+                      'Attendance tracking is currently paused for your account.',
+                  warning: true,
+                ),
+              ],
+
+              if (data.isPermanentWfh) ...[
+                const SizedBox(height: AppSpace.x12),
+                const HomeStatusBanner(
+                  icon: Icons.home_work_outlined,
+                  title: 'Permanent WFH active',
+                  subtitle:
+                      'Remote attendance is enabled without an office geo-fence.',
+                ),
+              ],
 
               // Hidden at zero rather than telling every manager "0 requests
               // need you".

@@ -11,16 +11,17 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:horilla_mobile/core/api/api_failure.dart';
-import 'package:horilla_mobile/core/api/error_interceptor.dart';
-import 'package:horilla_mobile/features/requests/data/request_models.dart';
-import 'package:horilla_mobile/features/requests/data/requests_api.dart';
+import 'package:eqourse_work/core/api/api_failure.dart';
+import 'package:eqourse_work/core/api/error_interceptor.dart';
+import 'package:eqourse_work/features/requests/data/request_models.dart';
+import 'package:eqourse_work/features/requests/data/requests_api.dart';
 
 /// Answers each (method, path) with a canned status and JSON body.
 class _Stub implements HttpClientAdapter {
-  _Stub(this.routes);
+  _Stub(this.routes, {this.onRequest});
 
   final Map<String, (int, Object?)> routes;
+  final void Function(RequestOptions)? onRequest;
 
   @override
   Future<ResponseBody> fetch(
@@ -28,6 +29,7 @@ class _Stub implements HttpClientAdapter {
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) async {
+    onRequest?.call(options);
     final (status, body) =
         routes['${options.method} ${options.path}'] ?? (404, {});
     return ResponseBody.fromString(
@@ -69,6 +71,22 @@ Map<String, dynamic> saved({int workType = 4, bool approved = false}) => {
 };
 
 void main() {
+  test('flexible WFH keeps different start and end dates overnight', () async {
+    RequestOptions? sent;
+    final dio = Dio(BaseOptions(baseUrl: 'https://hr.example.test/api/v1'))
+      ..httpClientAdapter = _Stub({
+        'POST /attendance/flexible-wfh/': (201, {'id': 1}),
+      }, onRequest: (options) => sent = options);
+    await RequestsApi(dio).requestFlexibleWFH(
+      DateTime.parse('2026-11-30T20:00:00+05:30'),
+      DateTime.parse('2026-12-01T02:00:00+05:30'),
+    );
+    expect(sent?.data, {
+      'starts_at': '2026-11-30T14:30:00.000Z',
+      'ends_at': '2026-11-30T20:30:00.000Z',
+    });
+  });
+
   test('a 400 after the request was saved counts as submitted', () async {
     final requests = api({
       'POST /base/worktype-requests/': (400, {}),

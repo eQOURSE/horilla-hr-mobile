@@ -213,6 +213,7 @@ class _RingButton extends StatelessWidget {
     final label = clockedIn ? 'Check out' : 'Check in';
     final fill = clockedIn ? AppColors.surface : AppColors.brandStrong;
     final ink = clockedIn ? AppColors.ink : AppColors.surface;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return Semantics(
       button: true,
@@ -223,14 +224,24 @@ class _RingButton extends StatelessWidget {
         child: SizedBox(
           width: 112,
           height: 112,
-          child: CustomPaint(
-            painter: _RingPainter(
-              progress: progress,
-              color: clockedIn ? AppColors.brand : AppColors.successDot,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: 0, end: progress),
+            duration: reduceMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 500),
+            curve: Curves.easeOutCubic,
+            builder: (context, animatedProgress, child) => CustomPaint(
+              painter: _RingPainter(
+                progress: animatedProgress,
+                color: clockedIn ? AppColors.brand : AppColors.successDot,
+              ),
+              child: child,
             ),
             child: Center(
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
+                duration: reduceMotion
+                    ? Duration.zero
+                    : const Duration(milliseconds: 300),
                 width: 96,
                 height: 96,
                 decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
@@ -297,6 +308,7 @@ class _RingPainter extends CustomPainter {
     final fill = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = band
+      ..strokeCap = StrokeCap.round
       ..color = color;
     canvas.drawArc(arc, -math.pi / 2, math.pi * 2 * progress, false, fill);
   }

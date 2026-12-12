@@ -7,7 +7,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:horilla_mobile/features/employee/data/profile_api.dart';
+import 'package:eqourse_work/features/employee/data/profile_api.dart';
 
 void main() {
   const original = PersonalInfo(
