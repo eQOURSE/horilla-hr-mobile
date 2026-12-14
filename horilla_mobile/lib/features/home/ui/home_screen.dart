@@ -198,6 +198,13 @@ class _HomeBody extends ConsumerWidget {
                       tone: QuickActionTone.warning,
                       onTap: () => context.go('/requests/payslips'),
                     ),
+                  if (Modules.performance)
+                    QuickAction(
+                      icon: Icons.track_changes_outlined,
+                      label: 'Performance',
+                      tone: QuickActionTone.info,
+                      onTap: () => context.go('/me/performance'),
+                    ),
                   if (Modules.requests)
                     QuickAction(
                       icon: Icons.add,
