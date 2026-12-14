@@ -64,6 +64,10 @@ final List<(String name, String path, Object? extra)> _shots = [
   ('approvals', '/team/approvals', null),
   ('approvals-attendance', '/team/approvals', null),
   ('me', '/me', null),
+  ('performance-okrs', '/me/performance', null),
+  ('performance-kr-detail', '/me/performance', null),
+  ('performance-feedback', '/me/performance', null),
+  ('performance-meetings', '/me/performance', null),
 ];
 
 class _PreviewLocationService implements LocationService {
@@ -91,6 +95,164 @@ ApiClient _buildPreviewApiClient() {
       onRequest: (options, handler) {
         final path = options.path;
         if (path == '/helpdesk/support/') {
+          if (options.path == '/pms/employee-objective/') {
+            handler.resolve(
+              Response<Map<String, dynamic>>(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'results': [
+                    {
+                      'id': 1,
+                      'objective': 'Ship Mobile Update #3 (OKRs & Feedback)',
+                      'objective_description':
+                          'Deliver smooth OKR tracking, 360° feedback & 1:1s.',
+                      'status': 'On Track',
+                      'progress_percentage': 82,
+                      'start_date': '2026-10-01',
+                      'end_date': '2026-12-31',
+                    },
+                    {
+                      'id': 2,
+                      'objective': 'Zero Crash-Free Punch Regressions',
+                      'objective_description':
+                          'Keep Play Internal Testing & production > 99.5% crash-free.',
+                      'status': 'On Track',
+                      'progress_percentage': 94,
+                      'start_date': '2026-10-01',
+                      'end_date': '2026-12-31',
+                    },
+                    {
+                      'id': 3,
+                      'objective': 'Reduce Approval Turnaround < 4h',
+                      'objective_description':
+                          'Streamline leave and attendance manager approvals.',
+                      'status': 'Behind',
+                      'progress_percentage': 45,
+                      'start_date': '2026-10-01',
+                      'end_date': '2026-12-31',
+                    },
+                  ],
+                },
+              ),
+            );
+            return;
+          }
+          if (options.path.contains('/employee-key-result/')) {
+            handler.resolve(
+              Response<Map<String, dynamic>>(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'results': [
+                    {
+                      'id': 101,
+                      'key_result': 'Pass all 360+ Flutter & widget tests',
+                      'progress_type': '%',
+                      'status': 'On Track',
+                      'start_value': 0,
+                      'current_value': 100,
+                      'target_value': 100,
+                      'progress_percentage': 100,
+                    },
+                    {
+                      'id': 102,
+                      'key_result':
+                          'Roll out internal pilot to 15+ team phones',
+                      'progress_type': '#',
+                      'status': 'On Track',
+                      'start_value': 0,
+                      'current_value': 12,
+                      'target_value': 15,
+                      'progress_percentage': 80,
+                    },
+                  ],
+                },
+              ),
+            );
+            return;
+          }
+          if (options.path.contains('/comment/')) {
+            handler.resolve(
+              Response<Map<String, dynamic>>(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'results': [
+                    {
+                      'id': 501,
+                      'comment':
+                          'Build 32 pilot verified on Kartik & Harshmeet devices.',
+                      'employee_id': {
+                        'id': 2,
+                        'get_full_name': 'Kartik Sharma',
+                      },
+                    },
+                  ],
+                },
+              ),
+            );
+            return;
+          }
+          if (options.path == '/pms/feedback/') {
+            handler.resolve(
+              Response<Map<String, dynamic>>(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'results': [
+                    {
+                      'id': 11,
+                      'review_cycle': 'Q4 2026 Self & Manager Check-in',
+                      'status': 'On Track',
+                      'start_date': '2026-12-01',
+                      'end_date': '2026-12-28',
+                      'employee_id': {
+                        'id': 1,
+                        'get_full_name': 'Harshmeet Singh',
+                      },
+                      'manager_id': {'id': 2, 'get_full_name': 'Kartik Sharma'},
+                      'question_template_id': {
+                        'id': 3,
+                        'question_template': 'Quarterly Engineering Review',
+                      },
+                    },
+                  ],
+                },
+              ),
+            );
+            return;
+          }
+          if (options.path == '/pms/meetings/') {
+            handler.resolve(
+              Response<Map<String, dynamic>>(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'results': [
+                    {
+                      'id': 21,
+                      'title': 'Weekly Engineering 1-on-1',
+                      'date': DateTime.now()
+                          .add(const Duration(days: 2, hours: 11))
+                          .toUtc()
+                          .toIso8601String(),
+                      'manager': [
+                        {'id': 2, 'get_full_name': 'Kartik Sharma'},
+                      ],
+                      'employee_id': [
+                        {'id': 1, 'get_full_name': 'Harshmeet Singh'},
+                      ],
+                      'response':
+                          'Focus on Update #3 Performance rollout & Play Store pilot feedback.',
+                      'show_response': true,
+                    },
+                  ],
+                },
+              ),
+            );
+            return;
+          }
           handler.resolve(
             Response<Map<String, dynamic>>(
               requestOptions: options,
@@ -145,6 +307,164 @@ ApiClient _buildPreviewApiClient() {
             path == '/attendance/short-breaks/') {
           final now = DateTime.now();
           final today = DateTime(now.year, now.month, now.day);
+          if (options.path == '/pms/employee-objective/') {
+            handler.resolve(
+              Response<Map<String, dynamic>>(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'results': [
+                    {
+                      'id': 1,
+                      'objective': 'Ship Mobile Update #3 (OKRs & Feedback)',
+                      'objective_description':
+                          'Deliver smooth OKR tracking, 360° feedback & 1:1s.',
+                      'status': 'On Track',
+                      'progress_percentage': 82,
+                      'start_date': '2026-10-01',
+                      'end_date': '2026-12-31',
+                    },
+                    {
+                      'id': 2,
+                      'objective': 'Zero Crash-Free Punch Regressions',
+                      'objective_description':
+                          'Keep Play Internal Testing & production > 99.5% crash-free.',
+                      'status': 'On Track',
+                      'progress_percentage': 94,
+                      'start_date': '2026-10-01',
+                      'end_date': '2026-12-31',
+                    },
+                    {
+                      'id': 3,
+                      'objective': 'Reduce Approval Turnaround < 4h',
+                      'objective_description':
+                          'Streamline leave and attendance manager approvals.',
+                      'status': 'Behind',
+                      'progress_percentage': 45,
+                      'start_date': '2026-10-01',
+                      'end_date': '2026-12-31',
+                    },
+                  ],
+                },
+              ),
+            );
+            return;
+          }
+          if (options.path.contains('/employee-key-result/')) {
+            handler.resolve(
+              Response<Map<String, dynamic>>(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'results': [
+                    {
+                      'id': 101,
+                      'key_result': 'Pass all 360+ Flutter & widget tests',
+                      'progress_type': '%',
+                      'status': 'On Track',
+                      'start_value': 0,
+                      'current_value': 100,
+                      'target_value': 100,
+                      'progress_percentage': 100,
+                    },
+                    {
+                      'id': 102,
+                      'key_result':
+                          'Roll out internal pilot to 15+ team phones',
+                      'progress_type': '#',
+                      'status': 'On Track',
+                      'start_value': 0,
+                      'current_value': 12,
+                      'target_value': 15,
+                      'progress_percentage': 80,
+                    },
+                  ],
+                },
+              ),
+            );
+            return;
+          }
+          if (options.path.contains('/comment/')) {
+            handler.resolve(
+              Response<Map<String, dynamic>>(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'results': [
+                    {
+                      'id': 501,
+                      'comment':
+                          'Build 32 pilot verified on Kartik & Harshmeet devices.',
+                      'employee_id': {
+                        'id': 2,
+                        'get_full_name': 'Kartik Sharma',
+                      },
+                    },
+                  ],
+                },
+              ),
+            );
+            return;
+          }
+          if (options.path == '/pms/feedback/') {
+            handler.resolve(
+              Response<Map<String, dynamic>>(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'results': [
+                    {
+                      'id': 11,
+                      'review_cycle': 'Q4 2026 Self & Manager Check-in',
+                      'status': 'On Track',
+                      'start_date': '2026-12-01',
+                      'end_date': '2026-12-28',
+                      'employee_id': {
+                        'id': 1,
+                        'get_full_name': 'Harshmeet Singh',
+                      },
+                      'manager_id': {'id': 2, 'get_full_name': 'Kartik Sharma'},
+                      'question_template_id': {
+                        'id': 3,
+                        'question_template': 'Quarterly Engineering Review',
+                      },
+                    },
+                  ],
+                },
+              ),
+            );
+            return;
+          }
+          if (options.path == '/pms/meetings/') {
+            handler.resolve(
+              Response<Map<String, dynamic>>(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'results': [
+                    {
+                      'id': 21,
+                      'title': 'Weekly Engineering 1-on-1',
+                      'date': DateTime.now()
+                          .add(const Duration(days: 2, hours: 11))
+                          .toUtc()
+                          .toIso8601String(),
+                      'manager': [
+                        {'id': 2, 'get_full_name': 'Kartik Sharma'},
+                      ],
+                      'employee_id': [
+                        {'id': 1, 'get_full_name': 'Harshmeet Singh'},
+                      ],
+                      'response':
+                          'Focus on Update #3 Performance rollout & Play Store pilot feedback.',
+                      'show_response': true,
+                    },
+                  ],
+                },
+              ),
+            );
+            return;
+          }
           handler.resolve(
             Response<Map<String, dynamic>>(
               requestOptions: options,
@@ -191,6 +511,160 @@ ApiClient _buildPreviewApiClient() {
                         .toUtc()
                         .toIso8601String(),
                     'status': 'pending',
+                  },
+                ],
+              },
+            ),
+          );
+          return;
+        }
+        if (options.path == '/pms/employee-objective/') {
+          handler.resolve(
+            Response<Map<String, dynamic>>(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'results': [
+                  {
+                    'id': 1,
+                    'objective': 'Ship Mobile Update #3 (OKRs & Feedback)',
+                    'objective_description':
+                        'Deliver smooth OKR tracking, 360° feedback & 1:1s.',
+                    'status': 'On Track',
+                    'progress_percentage': 82,
+                    'start_date': '2026-10-01',
+                    'end_date': '2026-12-31',
+                  },
+                  {
+                    'id': 2,
+                    'objective': 'Zero Crash-Free Punch Regressions',
+                    'objective_description':
+                        'Keep Play Internal Testing & production > 99.5% crash-free.',
+                    'status': 'On Track',
+                    'progress_percentage': 94,
+                    'start_date': '2026-10-01',
+                    'end_date': '2026-12-31',
+                  },
+                  {
+                    'id': 3,
+                    'objective': 'Reduce Approval Turnaround < 4h',
+                    'objective_description':
+                        'Streamline leave and attendance manager approvals.',
+                    'status': 'Behind',
+                    'progress_percentage': 45,
+                    'start_date': '2026-10-01',
+                    'end_date': '2026-12-31',
+                  },
+                ],
+              },
+            ),
+          );
+          return;
+        }
+        if (options.path.contains('/employee-key-result/')) {
+          handler.resolve(
+            Response<Map<String, dynamic>>(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'results': [
+                  {
+                    'id': 101,
+                    'key_result': 'Pass all 360+ Flutter & widget tests',
+                    'progress_type': '%',
+                    'status': 'On Track',
+                    'start_value': 0,
+                    'current_value': 100,
+                    'target_value': 100,
+                    'progress_percentage': 100,
+                  },
+                  {
+                    'id': 102,
+                    'key_result': 'Roll out internal pilot to 15+ team phones',
+                    'progress_type': '#',
+                    'status': 'On Track',
+                    'start_value': 0,
+                    'current_value': 12,
+                    'target_value': 15,
+                    'progress_percentage': 80,
+                  },
+                ],
+              },
+            ),
+          );
+          return;
+        }
+        if (options.path.contains('/comment/')) {
+          handler.resolve(
+            Response<Map<String, dynamic>>(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'results': [
+                  {
+                    'id': 501,
+                    'comment':
+                        'Build 32 pilot verified on Kartik & Harshmeet devices.',
+                    'employee_id': {'id': 2, 'get_full_name': 'Kartik Sharma'},
+                  },
+                ],
+              },
+            ),
+          );
+          return;
+        }
+        if (options.path == '/pms/feedback/') {
+          handler.resolve(
+            Response<Map<String, dynamic>>(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'results': [
+                  {
+                    'id': 11,
+                    'review_cycle': 'Q4 2026 Self & Manager Check-in',
+                    'status': 'On Track',
+                    'start_date': '2026-12-01',
+                    'end_date': '2026-12-28',
+                    'employee_id': {
+                      'id': 1,
+                      'get_full_name': 'Harshmeet Singh',
+                    },
+                    'manager_id': {'id': 2, 'get_full_name': 'Kartik Sharma'},
+                    'question_template_id': {
+                      'id': 3,
+                      'question_template': 'Quarterly Engineering Review',
+                    },
+                  },
+                ],
+              },
+            ),
+          );
+          return;
+        }
+        if (options.path == '/pms/meetings/') {
+          handler.resolve(
+            Response<Map<String, dynamic>>(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'results': [
+                  {
+                    'id': 21,
+                    'title': 'Weekly Engineering 1-on-1',
+                    'date': DateTime.now()
+                        .add(const Duration(days: 2, hours: 11))
+                        .toUtc()
+                        .toIso8601String(),
+                    'manager': [
+                      {'id': 2, 'get_full_name': 'Kartik Sharma'},
+                    ],
+                    'employee_id': [
+                      {'id': 1, 'get_full_name': 'Harshmeet Singh'},
+                    ],
+                    'response':
+                        'Focus on Update #3 Performance rollout & Play Store pilot feedback.',
+                    'show_response': true,
                   },
                 ],
               },
@@ -324,6 +798,34 @@ void main() {
         }
       }
 
+      if (name == 'performance-kr-detail') {
+        final target = find.text('Ship Mobile Update #3 (OKRs & Feedback)');
+        if (target.evaluate().isNotEmpty) {
+          await tester.ensureVisible(target.first);
+          await tester.tap(target.first);
+          for (var i = 0; i < 6; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+        }
+      }
+      if (name == 'performance-feedback') {
+        final chip = find.textContaining('Feedback (');
+        if (chip.evaluate().isNotEmpty) {
+          await tester.tap(chip.first);
+          for (var i = 0; i < 6; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+        }
+      }
+      if (name == 'performance-meetings') {
+        final chip = find.textContaining('Meetings (');
+        if (chip.evaluate().isNotEmpty) {
+          await tester.tap(chip.first);
+          for (var i = 0; i < 6; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+        }
+      }
       await tester.runAsync(() async {
         for (final e in find.byType(Image).evaluate()) {
           await precacheImage((e.widget as Image).image, e);
@@ -332,6 +834,34 @@ void main() {
       await tester.pump();
       final render =
           boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      if (name == 'performance-kr-detail') {
+        final target = find.text('Ship Mobile Update #3 (OKRs & Feedback)');
+        if (target.evaluate().isNotEmpty) {
+          await tester.ensureVisible(target.first);
+          await tester.tap(target.first);
+          for (var i = 0; i < 6; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+        }
+      }
+      if (name == 'performance-feedback') {
+        final chip = find.textContaining('Feedback (');
+        if (chip.evaluate().isNotEmpty) {
+          await tester.tap(chip.first);
+          for (var i = 0; i < 6; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+        }
+      }
+      if (name == 'performance-meetings') {
+        final chip = find.textContaining('Meetings (');
+        if (chip.evaluate().isNotEmpty) {
+          await tester.tap(chip.first);
+          for (var i = 0; i < 6; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+        }
+      }
       await tester.runAsync(() async {
         final image = await render.toImage(pixelRatio: 3);
         final png = await image.toByteData(format: ui.ImageByteFormat.png);
@@ -342,6 +872,15 @@ void main() {
       if (name == 'leave-detail') {
         Navigator.of(tester.element(find.byType(Scaffold).first)).maybePop();
         await tester.pump(const Duration(milliseconds: 300));
+      }
+      if (name == 'performance-kr-detail') {
+        final krLabel = find.text('KEY RESULTS');
+        if (krLabel.evaluate().isNotEmpty) {
+          Navigator.of(tester.element(krLabel.first)).pop();
+          for (var i = 0; i < 6; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+        }
       }
     }
     // Render a standalone preview of the enlarged 3:4 portrait biometric
