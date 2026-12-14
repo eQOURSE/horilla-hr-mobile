@@ -7,14 +7,14 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:horilla_mobile/core/auth/session.dart';
-import 'package:horilla_mobile/core/theme/app_theme.dart';
-import 'package:horilla_mobile/features/approvals/data/approval_models.dart';
-import 'package:horilla_mobile/features/approvals/data/approvals_api.dart';
-import 'package:horilla_mobile/features/approvals/ui/approvals_screen.dart';
-import 'package:horilla_mobile/features/auth/data/auth_models.dart';
-import 'package:horilla_mobile/l10n/app_localizations.dart';
-import 'package:horilla_mobile/shared/widgets/toast.dart';
+import 'package:eqourse_work/core/auth/session.dart';
+import 'package:eqourse_work/core/theme/app_theme.dart';
+import 'package:eqourse_work/features/approvals/data/approval_models.dart';
+import 'package:eqourse_work/features/approvals/data/approvals_api.dart';
+import 'package:eqourse_work/features/approvals/ui/approvals_screen.dart';
+import 'package:eqourse_work/features/auth/data/auth_models.dart';
+import 'package:eqourse_work/l10n/app_localizations.dart';
+import 'package:eqourse_work/shared/widgets/toast.dart';
 
 const leaveItem = ApprovalItem(
   kind: ApprovalKind.leave,
@@ -31,7 +31,6 @@ const fixItem = ApprovalItem(
   employeeId: 14,
   name: 'Priya Nair',
   ask: 'Correction for 23 Sep · 08:51–18:51',
-  canReject: false,
 );
 
 class FakeApprovalsApi extends ApprovalsApi {
@@ -120,12 +119,34 @@ void main() {
     expect(find.text('Overlaps 1 approved leave in the team.'), findsOneWidget);
   });
 
-  testWidgets('an approve-only kind says where Reject went', (tester) async {
+  testWidgets('attendance requests offer both Approve and Reject', (
+    tester,
+  ) async {
     await pump(tester, [fixItem]);
+
+    expect(find.text('Approve'), findsOneWidget);
+    expect(find.text('Reject'), findsOneWidget);
+    expect(
+      find.text('To reject this one, use eQOURSE Work on the web.'),
+      findsNothing,
+    );
+  });
+
+  testWidgets('an approve-only item says where Reject went', (tester) async {
+    await pump(tester, const [
+      ApprovalItem(
+        kind: ApprovalKind.attendance,
+        id: 99,
+        employeeId: 14,
+        name: 'Priya Nair',
+        ask: 'Correction for 23 Sep',
+        canReject: false,
+      ),
+    ]);
 
     expect(find.text('Reject'), findsNothing);
     expect(
-      find.text('To reject this one, use the Horilla web app.'),
+      find.text('To reject this one, use eQOURSE Work on the web.'),
       findsOneWidget,
     );
   });
@@ -145,6 +166,9 @@ void main() {
     final api = await pump(tester, [leaveItem]);
 
     await tester.tap(find.text('Approve'));
+    await tester.pump();
+    // Wait past the 220ms AnimatedSize/fade card-removal transition.
+    await tester.pump(const Duration(milliseconds: 250));
     await tester.pump();
     expect(find.text('Arun Menon'), findsNothing);
     expect(find.text('All caught up'), findsOneWidget);

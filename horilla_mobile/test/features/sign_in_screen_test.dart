@@ -6,10 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:horilla_mobile/core/theme/app_theme.dart';
-import 'package:horilla_mobile/l10n/app_localizations.dart';
-import 'package:horilla_mobile/features/auth/ui/sign_in_screen.dart';
-import 'package:horilla_mobile/shared/widgets/app_button.dart';
+import 'package:eqourse_work/core/theme/app_theme.dart';
+import 'package:eqourse_work/l10n/app_localizations.dart';
+import 'package:eqourse_work/features/auth/ui/sign_in_screen.dart';
+import 'package:eqourse_work/shared/widgets/app_button.dart';
 
 Widget wrap(Widget child) => ProviderScope(
   child: MaterialApp(
@@ -44,7 +44,7 @@ void main() {
     await tester.pumpWidget(wrap(const SignInScreen()));
 
     expect(find.text('SERVER'), findsNothing);
-    expect(find.textContaining('hr.demo.horilla.com'), findsOneWidget);
+    expect(find.textContaining('work.eqourse.com'), findsOneWidget);
 
     await revealServer(tester);
   });
@@ -59,7 +59,7 @@ void main() {
     expect(find.text('USERNAME'), findsOneWidget);
     expect(find.text('PASSWORD'), findsOneWidget);
     expect(find.text('Sign in'), findsOneWidget);
-    expect(find.text('Continue with SSO'), findsOneWidget);
+    expect(find.text('Continue with Google'), findsOneWidget);
   });
 
   testWidgets('defaults the host to https, never a bare http host', (

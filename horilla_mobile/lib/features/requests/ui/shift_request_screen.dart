@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -40,7 +41,7 @@ class _ShiftRequestScreenState extends ConsumerState<ShiftRequestScreen> {
 
   bool _forShift = true;
   RequestOption? _selected;
-  DateTime _from = DateTime.now();
+  DateTime _from = DateUtils.dateOnly(DateTime.now());
   DateTime? _till;
   bool _permanent = false;
 
@@ -55,16 +56,24 @@ class _ShiftRequestScreenState extends ConsumerState<ShiftRequestScreen> {
   }
 
   Future<void> _pickDate({required bool isFrom}) async {
-    final initial = isFrom ? _from : (_till ?? _from);
+    final today = DateUtils.dateOnly(DateTime.now());
+    final firstDate = isFrom
+        ? today
+        : (_from.isBefore(today) ? today : DateUtils.dateOnly(_from));
+    final lastDate = today.add(const Duration(days: 365));
+    var initial = DateUtils.dateOnly(isFrom ? _from : (_till ?? _from));
+    if (initial.isBefore(firstDate)) initial = firstDate;
+    if (initial.isAfter(lastDate)) initial = lastDate;
+
     final picked = await showDatePicker(
       context: context,
       initialDate: initial,
       // The end date can't precede the start -- the picker enforces it
       // rather than letting a backwards range reach the server.
-      firstDate: isFrom ? DateTime.now() : _from,
-      lastDate: DateTime.now().add(const Duration(days: 365)),
+      firstDate: firstDate,
+      lastDate: lastDate,
     );
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     setState(() {
       if (isFrom) {
         _from = picked;
@@ -141,7 +150,11 @@ class _ShiftRequestScreenState extends ConsumerState<ShiftRequestScreen> {
       backgroundColor: AppColors.bg,
       body: Column(
         children: [
-          AppTopBar(title: 'Shift / work type', onBack: () => context.pop()),
+          AppTopBar(
+            title: 'Shift / work type',
+            onBack: () =>
+                context.canPop() ? context.pop() : context.go('/requests'),
+          ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(
@@ -290,11 +303,34 @@ class _Segmented extends StatelessWidget {
         color: AppColors.bg2,
         borderRadius: BorderRadius.circular(AppRadii.field),
       ),
-      child: Row(
+      child: Stack(
         children: [
-          Expanded(child: _segment('Shift change', true)),
-          const SizedBox(width: 4),
-          Expanded(child: _segment('Work type', false)),
+          Positioned.fill(
+            child: AnimatedAlign(
+              alignment: forShift
+                  ? Alignment.centerLeft
+                  : Alignment.centerRight,
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              child: FractionallySizedBox(
+                widthFactor: 0.5,
+                heightFactor: 1,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(AppRadii.field - 4),
+                    boxShadow: AppShadows.card,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              Expanded(child: _segment('Shift change', true)),
+              Expanded(child: _segment('Work type', false)),
+            ],
+          ),
         ],
       ),
     );
@@ -308,21 +344,21 @@ class _Segmented extends StatelessWidget {
       label: label,
       excludeSemantics: true,
       child: Pressable(
-        onTap: () => onChanged(value),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          height: 40,
-          decoration: BoxDecoration(
-            color: selected ? AppColors.surface : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppRadii.field - 4),
-            boxShadow: selected ? AppShadows.card : null,
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: AppText.cardTitle.copyWith(
-              fontSize: 13.5,
-              color: selected ? AppColors.ink : AppColors.ink3,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onChanged(value);
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: kMinHitTarget),
+          child: Center(
+            child: AnimatedDefaultTextStyle(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              style: AppText.cardTitle.copyWith(
+                fontSize: 13.5,
+                color: selected ? AppColors.ink : AppColors.ink3,
+              ),
+              child: Text(label),
             ),
           ),
         ),
@@ -369,9 +405,15 @@ class _OptionChips extends ConsumerWidget {
                 label: option.name,
                 excludeSemantics: true,
                 child: Pressable(
-                  onTap: () => onSelect(option),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    onSelect(option);
+                  },
                   child: Container(
-                    constraints: const BoxConstraints(minHeight: 40),
+                    constraints: const BoxConstraints(
+                      minHeight: kMinHitTarget,
+                      minWidth: kMinHitTarget,
+                    ),
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpace.x14,
                     ),
@@ -404,9 +446,31 @@ class _OptionChips extends ConsumerWidget {
           ],
         );
       },
-      error: (error, _) => Text(
-        error is ApiFailure ? error.message : 'Could not load the options.',
-        style: AppText.meta.copyWith(color: AppColors.danger),
+      error: (error, _) => AppCard(
+        background: AppColors.dangerBg,
+        borderColor: AppColors.dangerBorder,
+        padding: const EdgeInsets.all(AppSpace.x12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              error is ApiFailure
+                  ? error.message
+                  : 'Could not load the options.',
+              style: AppText.meta.copyWith(color: AppColors.danger),
+            ),
+            const SizedBox(height: AppSpace.x10),
+            AppButton(
+              label: 'Retry',
+              compact: true,
+              expand: false,
+              tone: AppButtonTone.quiet,
+              onPressed: () => ref.invalidate(
+                forShift ? shiftOptionsProvider : workTypeOptionsProvider,
+              ),
+            ),
+          ],
+        ),
       ),
       loading: () => const SizedBox(
         height: 40,
@@ -434,29 +498,38 @@ class _DateRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        EyebrowLabel(label),
-        Semantics(
-          button: onTap != null,
-          label:
-              '$label ${date == null ? placeholder : DateFormat('EEE d MMM yyyy').format(date!)}',
-          excludeSemantics: true,
-          child: Pressable(
-            onTap: onTap,
-            child: Text(
-              date == null
-                  ? placeholder
-                  : DateFormat('EEE d MMM yyyy').format(date!),
-              style: AppText.cardTitle.copyWith(
-                fontSize: 14,
-                color: onTap == null ? AppColors.ink4 : AppColors.brandStrong,
+    final valueText = date == null
+        ? placeholder
+        : DateFormat('EEE d MMM yyyy').format(date!);
+    return Semantics(
+      button: onTap != null,
+      label: '$label $valueText',
+      excludeSemantics: true,
+      child: Pressable(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: kMinHitTarget),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              EyebrowLabel(label),
+              const SizedBox(width: AppSpace.x10),
+              Flexible(
+                child: Text(
+                  valueText,
+                  textAlign: TextAlign.end,
+                  style: AppText.cardTitle.copyWith(
+                    fontSize: 14,
+                    color: onTap == null
+                        ? AppColors.ink4
+                        : AppColors.brandStrong,
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 }

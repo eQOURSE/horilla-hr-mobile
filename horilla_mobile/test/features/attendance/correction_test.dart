@@ -6,7 +6,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:horilla_mobile/features/attendance/data/correction_models.dart';
+import 'package:eqourse_work/features/attendance/data/correction_models.dart';
 
 AttendanceCorrection correction({
   String clockIn = '09:00',

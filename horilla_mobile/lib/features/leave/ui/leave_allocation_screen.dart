@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,6 +10,7 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_primitives.dart';
 import '../../../shared/widgets/app_top_bar.dart';
+import '../../../shared/widgets/error_state_card.dart';
 import '../../../shared/widgets/pressable.dart';
 import '../../../shared/widgets/toast.dart';
 import '../data/leave_api.dart';
@@ -94,152 +96,207 @@ class _LeaveAllocationScreenState extends ConsumerState<LeaveAllocationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final balances = ref.watch(leaveOverviewProvider).value?.balances ?? [];
-    // Preselected, as the handoff draws it and as the apply form does.
-    _selected ??= balances.isEmpty ? null : balances.first;
+    final overview = ref.watch(leaveOverviewProvider);
 
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: Column(
         children: [
-          AppTopBar(title: 'Allocation request', onBack: () => context.pop()),
+          AppTopBar(
+            title: 'Allocation request',
+            onBack: () =>
+                context.canPop() ? context.pop() : context.go('/time/leave'),
+          ),
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpace.screen,
-                AppSpace.x6,
-                AppSpace.screen,
-                AppSpace.scrollBottom,
-              ),
-              children: [
-                if (_error != null) ...[
-                  AppCard(
-                    background: AppColors.dangerBg,
-                    borderColor: AppColors.dangerBorder,
-                    padding: const EdgeInsets.all(AppSpace.x12),
-                    child: Text(
-                      _error!,
-                      style: AppText.body.copyWith(color: AppColors.danger),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpace.x14),
-                ],
-
-                AppCard(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const EyebrowLabel('Leave type'),
-                      const SizedBox(height: AppSpace.x10),
-                      Wrap(
-                        spacing: AppSpace.x8,
-                        runSpacing: AppSpace.x8,
-                        children: [
-                          for (final balance in balances)
-                            _Chip(
-                              label: balance.type.name,
-                              selected: _selected?.id == balance.id,
-                              onTap: () => setState(() => _selected = balance),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpace.x18),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const EyebrowLabel('Days requested'),
-                                const SizedBox(height: AppSpace.x6),
-                                Text(
-                                  _days == _days.roundToDouble()
-                                      ? _days.toStringAsFixed(0)
-                                      : _days.toStringAsFixed(1),
-                                  style: AppText.statValue.copyWith(
-                                    fontSize: 26,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          _Stepper(
-                            icon: Icons.remove,
-                            label: 'Fewer days',
-                            // Half-day steps, and never below half a day: a
-                            // request for zero days is not a request.
-                            onTap: _days > 0.5
-                                ? () => setState(() => _days -= 0.5)
-                                : null,
-                          ),
-                          const SizedBox(width: AppSpace.x8),
-                          _Stepper(
-                            icon: Icons.add,
-                            label: 'More days',
-                            onTap: () => setState(() => _days += 0.5),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpace.x14),
-                      const Divider(height: 1, color: AppColors.line2),
-                      const SizedBox(height: AppSpace.x12),
-                      // Stated up front: this goes to HR, not to a manager,
-                      // and someone waiting on the wrong person is a support
-                      // ticket waiting to happen.
-                      Text(
-                        _selected == null
-                            ? 'Approved by HR, not your manager.'
-                            : 'Current balance '
-                                  '${formatDays(_selected!.totalDays)} days · '
-                                  'approved by HR, not your manager.',
-                        style: AppText.meta.copyWith(fontSize: 12),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: AppSpace.x12),
-                AppCard(
-                  borderColor: _reasonError == null
-                      ? AppColors.cardBorder
-                      : AppColors.danger,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const EyebrowLabel('Reason'),
-                      TextField(
-                        controller: _reason,
-                        minLines: 2,
-                        maxLines: 5,
-                        style: AppText.body.copyWith(fontSize: 14),
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          border: InputBorder.none,
-                          contentPadding: EdgeInsets.only(top: 8),
-                          hintText: 'Why do you need these extra days?',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (_reasonError != null) ...[
-                  const SizedBox(height: AppSpace.x6),
-                  Text(
-                    _reasonError!,
-                    style: AppText.meta.copyWith(color: AppColors.danger),
-                  ),
-                ],
-                const SizedBox(height: AppSpace.x20),
-                AppButton(
-                  label: _busy ? 'Submitting…' : 'Submit to HR',
-                  onPressed: _busy ? null : _submit,
-                ),
-              ],
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeOutCubic,
+              child: _body(overview),
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _body(AsyncValue<LeaveOverview> overview) {
+    final data = overview.value;
+    if (data == null) {
+      final error = overview.error;
+      if (error != null) {
+        return ErrorStateCard(
+          key: const ValueKey('error'),
+          failure: error is ApiFailure ? error : const ApiUnknown(),
+          onRetry: () => ref.invalidate(leaveOverviewProvider),
+        );
+      }
+      return ListView(
+        key: const ValueKey('skeleton'),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.screen,
+          AppSpace.x6,
+          AppSpace.screen,
+          AppSpace.scrollBottom,
+        ),
+        children: const [
+          AppCard.skeleton(height: 180),
+          SizedBox(height: AppSpace.x12),
+          AppCard.skeleton(height: 110),
+        ],
+      );
+    }
+
+    final balances = data.balances;
+    // Preselected, as the handoff draws it and as the apply form does.
+    _selected ??= balances.isEmpty ? null : balances.first;
+
+    return ListView(
+      key: const ValueKey('data'),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.screen,
+        AppSpace.x6,
+        AppSpace.screen,
+        AppSpace.scrollBottom,
+      ),
+      children: [
+        if (_error != null) ...[
+          AppCard(
+            background: AppColors.dangerBg,
+            borderColor: AppColors.dangerBorder,
+            padding: const EdgeInsets.all(AppSpace.x12),
+            child: Text(
+              _error!,
+              style: AppText.body.copyWith(color: AppColors.danger),
+            ),
+          ),
+          const SizedBox(height: AppSpace.x14),
+        ],
+
+        AppCard(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const EyebrowLabel('Leave type'),
+              const SizedBox(height: AppSpace.x10),
+              if (balances.isEmpty)
+                Text(
+                  'No leave types are assigned to you yet.',
+                  style: AppText.body,
+                )
+              else
+                Wrap(
+                  spacing: AppSpace.x8,
+                  runSpacing: AppSpace.x8,
+                  children: [
+                    for (final balance in balances)
+                      _Chip(
+                        label: balance.type.name,
+                        selected: _selected?.id == balance.id,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _selected = balance);
+                        },
+                      ),
+                  ],
+                ),
+              const SizedBox(height: AppSpace.x18),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const EyebrowLabel('Days requested'),
+                        const SizedBox(height: AppSpace.x6),
+                        Text(
+                          _days == _days.roundToDouble()
+                              ? _days.toStringAsFixed(0)
+                              : _days.toStringAsFixed(1),
+                          style: AppText.statValue.copyWith(fontSize: 26),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _Stepper(
+                    icon: Icons.remove,
+                    label: 'Fewer days',
+                    // Half-day steps, and never below half a day: a
+                    // request for zero days is not a request.
+                    onTap: _days > 0.5
+                        ? () {
+                            HapticFeedback.selectionClick();
+                            setState(() => _days -= 0.5);
+                          }
+                        : null,
+                  ),
+                  const SizedBox(width: AppSpace.x8),
+                  _Stepper(
+                    icon: Icons.add,
+                    label: 'More days',
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _days += 0.5);
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpace.x14),
+              const Divider(height: 1, color: AppColors.line2),
+              const SizedBox(height: AppSpace.x12),
+              // Stated up front: this goes to HR, not to a manager,
+              // and someone waiting on the wrong person is a support
+              // ticket waiting to happen.
+              Text(
+                _selected == null
+                    ? 'Approved by HR, not your manager.'
+                    : 'Current balance '
+                          '${formatDays(_selected!.totalDays)} days · '
+                          'approved by HR, not your manager.',
+                style: AppText.meta.copyWith(fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: AppSpace.x12),
+        AppCard(
+          borderColor: _reasonError == null
+              ? AppColors.cardBorder
+              : AppColors.danger,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const EyebrowLabel('Reason'),
+              TextField(
+                controller: _reason,
+                minLines: 2,
+                maxLines: 5,
+                style: AppText.body.copyWith(fontSize: 14),
+                decoration: const InputDecoration(
+                  isDense: true,
+                  border: InputBorder.none,
+                  contentPadding: EdgeInsets.only(top: 8),
+                  hintText: 'Why do you need these extra days?',
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (_reasonError != null) ...[
+          const SizedBox(height: AppSpace.x6),
+          Text(
+            _reasonError!,
+            style: AppText.meta.copyWith(color: AppColors.danger),
+          ),
+        ],
+        const SizedBox(height: AppSpace.x20),
+        AppButton(
+          label: _busy ? 'Submitting…' : 'Submit to HR',
+          onPressed: _busy || balances.isEmpty ? null : _submit,
+        ),
+      ],
     );
   }
 }
@@ -301,7 +358,10 @@ class _Chip extends StatelessWidget {
       child: Pressable(
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 40),
+          constraints: const BoxConstraints(
+            minHeight: kMinHitTarget,
+            minWidth: kMinHitTarget,
+          ),
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.x14),
           decoration: BoxDecoration(
             color: selected ? AppColors.brandTint : AppColors.bg2,

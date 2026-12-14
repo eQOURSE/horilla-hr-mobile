@@ -5,12 +5,17 @@ import 'package:intl/intl.dart';
 
 import '../../../core/api/api_failure.dart';
 import '../../../core/theme/tokens.dart';
+import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_primitives.dart';
+import '../../../shared/widgets/app_top_bar.dart';
+import '../../../shared/widgets/empty_state_illustration.dart';
 import '../../../shared/widgets/error_state_card.dart';
+import '../../../shared/widgets/toast.dart';
+import '../../approvals/data/approvals_controller.dart';
+import '../../home/data/home_api.dart';
 import '../data/notification_models.dart';
 import '../data/notifications_api.dart';
-import '../../../shared/widgets/app_top_bar.dart';
 
 class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({super.key});
@@ -39,7 +44,7 @@ class NotificationsScreen extends ConsumerWidget {
               color: AppColors.brandStrong,
               onRefresh: () async =>
                   ref.refresh(notificationInboxProvider.future),
-              child: _body(ref, inbox),
+              child: _body(context, ref, inbox),
             ),
           ),
         ],
@@ -47,25 +52,45 @@ class NotificationsScreen extends ConsumerWidget {
     );
   }
 
-  Widget _body(WidgetRef ref, AsyncValue<NotificationInbox> inbox) {
+  Widget _body(
+    BuildContext context,
+    WidgetRef ref,
+    AsyncValue<NotificationInbox> inbox,
+  ) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final data = inbox.value;
-    if (data != null) return _InboxBody(inbox: data);
+    final Widget child;
+    final Key key;
 
-    final error = inbox.error;
-    if (error != null) {
-      return ErrorStateCard(
+    if (data != null) {
+      key = ValueKey('notif-data-${data.isEmpty}');
+      child = _InboxBody(inbox: data);
+    } else if (inbox.error != null) {
+      final error = inbox.error;
+      key = const ValueKey('notif-error');
+      child = ErrorStateCard(
         failure: error is ApiFailure ? error : const ApiUnknown(),
         onRetry: () => ref.invalidate(notificationInboxProvider),
       );
+    } else {
+      key = const ValueKey('notif-loading');
+      child = ListView(
+        padding: const EdgeInsets.all(AppSpace.screen),
+        children: const [
+          AppCard.skeleton(height: 72),
+          SizedBox(height: AppSpace.x10),
+          AppCard.skeleton(height: 72),
+        ],
+      );
     }
 
-    return ListView(
-      padding: const EdgeInsets.all(AppSpace.screen),
-      children: const [
-        AppCard.skeleton(height: 72),
-        SizedBox(height: AppSpace.x10),
-        AppCard.skeleton(height: 72),
-      ],
+    return AnimatedSwitcher(
+      duration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      child: KeyedSubtree(key: key, child: child),
     );
   }
 }
@@ -82,15 +107,26 @@ class _InboxBody extends ConsumerWidget {
         padding: const EdgeInsets.all(AppSpace.screen),
         children: [
           AppCard(
-            child: Column(
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const EyebrowLabel('Nothing new'),
-                const SizedBox(height: AppSpace.x8),
-                Text(
-                  "You'll hear about leave decisions, requests and "
-                  'announcements here.',
-                  style: AppText.body,
+                const EmptyStateIllustration(
+                  kind: EmptyStateKind.noNotifications,
+                ),
+                const SizedBox(width: AppSpace.x14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const EyebrowLabel('Nothing new'),
+                      const SizedBox(height: AppSpace.x6),
+                      Text(
+                        "You'll hear about leave decisions, requests and "
+                        'announcements here.',
+                        style: AppText.body,
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -151,6 +187,124 @@ class _NotificationRow extends ConsumerWidget {
   /// Today's show a time; earlier ones a date.
   final bool today;
 
+  static const _tabRoots = {'/home', '/time', '/requests', '/team', '/me'};
+
+  String _decisionLabel(Object? decision) => switch (decision) {
+    'approve' => 'Attendance approved',
+    'half_day' => 'Rejected as Half Day',
+    'full_absent' => 'Rejected as Full Absent',
+    _ => 'Pending approval',
+  };
+
+  Future<void> _reviewCheckout(
+    BuildContext context,
+    WidgetRef ref,
+    NotificationsApi api,
+    int reviewId,
+  ) async {
+    try {
+      final review = await api.checkoutReview(reviewId);
+      if (!context.mounted) return;
+      final pending = review['pending'] == true;
+      final distance = review['distance_meters'];
+      final location = distance == null
+          ? 'Check-in location unavailable'
+          : '$distance m from check-in';
+      final decision = await showModalBottomSheet<String>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (sheetContext) => Container(
+          decoration: const BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(AppRadii.hero),
+            ),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            AppSpace.x20,
+            AppSpace.x14,
+            AppSpace.x20,
+            MediaQuery.paddingOf(sheetContext).bottom + AppSpace.x20,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.line,
+                      borderRadius: BorderRadius.circular(AppRadii.pill),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpace.x18),
+                const EyebrowLabel('WFH checkout review'),
+                const SizedBox(height: AppSpace.x8),
+                Text(
+                  "${review['employee']} · ${review['date']}",
+                  style: AppText.appBarTitle.copyWith(fontSize: 18),
+                ),
+                const SizedBox(height: AppSpace.x8),
+                Text(
+                  "Checkout at ${review['checkout']} · $location",
+                  style: AppText.body.copyWith(color: AppColors.ink2),
+                ),
+                const SizedBox(height: AppSpace.x10),
+                StatusChip(
+                  pending
+                      ? 'Pending approval'
+                      : _decisionLabel(review['decision']),
+                  tone: pending ? StatusTone.warning : StatusTone.info,
+                ),
+                const SizedBox(height: AppSpace.x20),
+                if (pending) ...[
+                  AppButton(
+                    label: 'Approve attendance',
+                    onPressed: () => Navigator.of(sheetContext).pop('approve'),
+                  ),
+                  const SizedBox(height: AppSpace.x10),
+                  AppButton(
+                    label: 'Reject as Half Day',
+                    tone: AppButtonTone.outlinedDanger,
+                    onPressed: () => Navigator.of(sheetContext).pop('half_day'),
+                  ),
+                  const SizedBox(height: AppSpace.x10),
+                  AppButton(
+                    label: 'Reject as Full Absent',
+                    tone: AppButtonTone.outlinedDanger,
+                    onPressed: () =>
+                        Navigator.of(sheetContext).pop('full_absent'),
+                  ),
+                  const SizedBox(height: AppSpace.x10),
+                ],
+                AppButton(
+                  label: 'Close',
+                  tone: AppButtonTone.quiet,
+                  onPressed: () => Navigator.of(sheetContext).pop(),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      if (decision == null || !context.mounted) return;
+      final result = await api.decideCheckout(reviewId, decision);
+      ref.invalidate(homeProvider);
+      ref.invalidate(approvalsProvider);
+      ref.invalidate(notificationInboxProvider);
+      ref.read(toastProvider.notifier).show(_decisionLabel(result));
+    } on ApiFailure catch (failure) {
+      ref
+          .read(toastProvider.notifier)
+          .show(failure.message, tone: ToastTone.error);
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final time = notification.timestamp?.toLocal();
@@ -166,13 +320,34 @@ class _NotificationRow extends ConsumerWidget {
         shadow: unread,
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
         onTap: () async {
-          if (unread) {
-            await ref.read(notificationsApiProvider).markRead(notification.id);
-            ref.invalidate(notificationInboxProvider);
+          final api = ref.read(notificationsApiProvider);
+          final route = Uri.tryParse(notification.redirect ?? '');
+          final reviewId = route?.path == '/attendance/wfh-checkout-reviews/'
+              ? int.tryParse(route?.queryParameters['review'] ?? '')
+              : null;
+          if (reviewId != null) {
+            await _reviewCheckout(context, ref, api, reviewId);
           }
-          // Only local paths survive parsing, so this cannot send someone
-          // off-app. Unknown-but-local paths simply do not match a route,
-          // which go_router handles rather than crashing.
+          if (unread) {
+            try {
+              await api.markRead(notification.id);
+              if (context.mounted) {
+                ref.invalidate(notificationInboxProvider);
+                ref.invalidate(homeProvider);
+              }
+            } on ApiFailure {
+              // Keep navigation working even if marking read fails.
+            }
+          }
+          if (!context.mounted) return;
+          final target = resolveNotificationRoute(notification.redirect);
+          if (target != null) {
+            if (_tabRoots.contains(target)) {
+              context.go(target);
+            } else {
+              context.push(target);
+            }
+          }
         },
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,

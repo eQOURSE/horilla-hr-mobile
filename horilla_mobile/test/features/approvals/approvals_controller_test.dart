@@ -5,13 +5,13 @@ library;
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:horilla_mobile/core/api/api_failure.dart';
-import 'package:horilla_mobile/core/auth/session.dart';
-import 'package:horilla_mobile/features/approvals/data/approval_models.dart';
-import 'package:horilla_mobile/features/approvals/data/approvals_api.dart';
-import 'package:horilla_mobile/features/approvals/data/approvals_controller.dart';
-import 'package:horilla_mobile/features/auth/data/auth_models.dart';
-import 'package:horilla_mobile/shared/widgets/toast.dart';
+import 'package:eqourse_work/core/api/api_failure.dart';
+import 'package:eqourse_work/core/auth/session.dart';
+import 'package:eqourse_work/features/approvals/data/approval_models.dart';
+import 'package:eqourse_work/features/approvals/data/approvals_api.dart';
+import 'package:eqourse_work/features/approvals/data/approvals_controller.dart';
+import 'package:eqourse_work/features/auth/data/auth_models.dart';
+import 'package:eqourse_work/shared/widgets/toast.dart';
 
 const window = Duration(milliseconds: 40);
 
