@@ -35,6 +35,7 @@ import '../../features/leave/ui/leave_screen.dart';
 import '../../features/notifications/ui/notifications_screen.dart';
 import '../../features/payroll/ui/payslip_detail_screen.dart';
 import '../../features/payroll/ui/payslips_screen.dart';
+import '../../features/performance/ui/performance_screen.dart';
 import '../../features/requests/ui/asset_request_screen.dart';
 import '../../features/requests/ui/flexible_wfh_screen.dart';
 import '../../features/requests/ui/helpdesk_screen.dart';
@@ -374,6 +375,12 @@ GoRouter buildRouter({
                     pageBuilder: (context, state) =>
                         _fadeSlidePage(state, const FaceEnrolmentScreen()),
                   ),
+                  if (Modules.performance)
+                    GoRoute(
+                      path: 'performance',
+                      pageBuilder: (context, state) =>
+                          _fadeSlidePage(state, const PerformanceScreen()),
+                    ),
                 ],
               ),
             ],

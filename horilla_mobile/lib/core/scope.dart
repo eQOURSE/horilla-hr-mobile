@@ -39,8 +39,8 @@ abstract final class Modules {
   /// Helpdesk tickets and the ticket thread.
   static const helpdesk = true;
 
-  /// Objectives, feedback, meetings. Not built.
-  static const performance = false;
+  /// Objectives, key results, feedback, meetings.
+  static const performance = true;
 
   /// Comp-off (encashing extra hours worked). `CompensatoryLeaveRequest`
   /// exists server-side but has no REST endpoint at all -- unlike the

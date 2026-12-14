@@ -5,6 +5,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../core/auth/biometric_lock.dart';
 import '../../../core/auth/session.dart';
+import '../../../core/scope.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../shared/utils/external_links.dart';
 import '../../../shared/widgets/app_button.dart';
@@ -121,6 +122,13 @@ class MeScreen extends ConsumerWidget {
                         label: 'Notifications',
                         onTap: () => context.go('/home/notifications'),
                       ),
+                      if (Modules.performance) ...[
+                        const Divider(height: 1, color: AppColors.line2),
+                        _Row(
+                          label: 'Performance & OKRs',
+                          onTap: () => context.push('/me/performance'),
+                        ),
+                      ],
                       if (session != null && session.faceDetectionEnabled) ...[
                         const Divider(height: 1, color: AppColors.line2),
                         _Row(
@@ -176,7 +184,8 @@ class MeScreen extends ConsumerWidget {
                       const SizedBox(height: AppSpace.x8),
                       Text(
                         'Attendance, leave, payslips, requests, helpdesk '
-                        'tickets and your team directory.',
+                        'tickets, performance (OKRs, feedback & 1-on-1s) and '
+                        'your team directory.',
                         style: AppText.body,
                       ),
                     ],
