@@ -117,11 +117,9 @@ final payslipProvider = FutureProvider.family<PayslipDetail, int>((ref, id) {
   return ref.watch(payrollApiProvider).fetchPayslip(id);
 });
 
-/// The configured currency symbol, when the server tells us.
-///
-/// Not guessed. `PayrollSettings.currency_symbol` is per-install and defaults
-/// to `$`, so rendering a payslip in an assumed currency would be wrong for
-/// most deployments -- and a wrong currency on a payslip is worse than none.
+/// The configured currency symbol, defaulting to `₹` for eQOURSE Work when the
+/// capabilities payload omits `currency_symbol`.
 final currencySymbolProvider = Provider<String?>((ref) {
-  return ref.watch(sessionProvider)?.capabilities.currencySymbol;
+  final serverSymbol = ref.watch(sessionProvider)?.capabilities.currencySymbol;
+  return (serverSymbol != null && serverSymbol.isNotEmpty) ? serverSymbol : '₹';
 });

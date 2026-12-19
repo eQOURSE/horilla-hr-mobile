@@ -90,6 +90,12 @@ void main() {
       );
       expect(sanitizePdfFileName('///'), 'payslip.pdf');
     });
+
+    test('currencySymbolProvider defaults to Rupee sign when absent', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      expect(container.read(currencySymbolProvider), '₹');
+    });
   });
 
   group('PayrollApi.fetchPayslipPdf', () {

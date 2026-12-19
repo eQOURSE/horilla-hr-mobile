@@ -116,10 +116,12 @@ abstract final class AppRadii {
 abstract final class AppText {
   static const _ui = 'PlusJakartaSans';
   static const _mono = 'JetBrainsMono';
+  static const _monoFallback = [_ui];
 
   /// 44/700 mono, tight. The punch clock, and nothing else.
   static const punchClock = TextStyle(
     fontFamily: _mono,
+    fontFamilyFallback: _monoFallback,
     fontSize: 44,
     fontWeight: FontWeight.w700,
     letterSpacing: -2,
@@ -129,6 +131,7 @@ abstract final class AppText {
   /// Screen hero number, e.g. net pay.
   static const heroNumber = TextStyle(
     fontFamily: _mono,
+    fontFamilyFallback: _monoFallback,
     fontSize: 33,
     fontWeight: FontWeight.w800,
     letterSpacing: -1.2,
@@ -136,6 +139,7 @@ abstract final class AppText {
 
   static const statValue = TextStyle(
     fontFamily: _mono,
+    fontFamilyFallback: _monoFallback,
     fontSize: 24,
     fontWeight: FontWeight.w800,
     letterSpacing: -0.8,
@@ -176,6 +180,7 @@ abstract final class AppText {
   /// Uppercase mono section label.
   static const eyebrow = TextStyle(
     fontFamily: _mono,
+    fontFamilyFallback: _monoFallback,
     fontSize: 10,
     fontWeight: FontWeight.w700,
     letterSpacing: 1.1,
@@ -184,6 +189,7 @@ abstract final class AppText {
 
   static const statusChip = TextStyle(
     fontFamily: _mono,
+    fontFamilyFallback: _monoFallback,
     fontSize: 10,
     fontWeight: FontWeight.w700,
     letterSpacing: 0.6,
@@ -198,6 +204,7 @@ abstract final class AppText {
   /// General-purpose mono, for timestamps and references inline.
   static const mono = TextStyle(
     fontFamily: _mono,
+    fontFamilyFallback: _monoFallback,
     fontSize: 12,
     fontWeight: FontWeight.w400,
   );
