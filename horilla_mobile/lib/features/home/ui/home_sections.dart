@@ -241,10 +241,16 @@ class _QuickActionTile extends StatelessWidget {
 }
 
 class OnLeaveToday extends StatelessWidget {
-  const OnLeaveToday({super.key, required this.colleagues, this.onTap});
+  const OnLeaveToday({
+    super.key,
+    required this.colleagues,
+    this.onTap,
+    this.onSelectColleague,
+  });
 
   final List<ColleagueOnLeave> colleagues;
   final VoidCallback? onTap;
+  final ValueChanged<ColleagueOnLeave>? onSelectColleague;
 
   @override
   Widget build(BuildContext context) {
@@ -274,7 +280,19 @@ class OnLeaveToday extends StatelessWidget {
             runSpacing: AppSpace.x8,
             children: [
               for (final colleague in colleagues.take(6))
-                AppAvatar.toned(name: colleague.name, size: 34),
+                Tooltip(
+                  message: colleague.name,
+                  child: Pressable(
+                    onTap: () {
+                      if (onSelectColleague != null) {
+                        onSelectColleague!(colleague);
+                      } else {
+                        onTap?.call();
+                      }
+                    },
+                    child: AppAvatar.toned(name: colleague.name, size: 34),
+                  ),
+                ),
               if (n > 6)
                 SizedBox(
                   height: 34,
@@ -291,6 +309,136 @@ class OnLeaveToday extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Shows everyone on leave today in a clean popup sheet, regardless of whether
+/// the signed-in user manages them in `/team`.
+Future<void> showOnLeaveTodaySheet(
+  BuildContext context,
+  List<ColleagueOnLeave> colleagues, {
+  ColleagueOnLeave? highlighted,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: AppColors.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.hero)),
+    ),
+    builder: (sheetContext) {
+      final bottom = MediaQuery.paddingOf(sheetContext).bottom;
+      return ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.72,
+        ),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppSpace.x20,
+            AppSpace.x14,
+            AppSpace.x20,
+            bottom + AppSpace.x20,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.line,
+                    borderRadius: BorderRadius.circular(AppRadii.pill),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpace.x16),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'On leave today',
+                      style: AppText.appBarTitle.copyWith(fontSize: 18),
+                    ),
+                  ),
+                  StatusChip(
+                    '${colleagues.length} away',
+                    tone: StatusTone.info,
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpace.x4),
+              Text(
+                'Colleagues with approved leave today.',
+                style: AppText.meta,
+              ),
+              const SizedBox(height: AppSpace.x14),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: colleagues.length,
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(height: AppSpace.x8),
+                  itemBuilder: (_, index) {
+                    final person = colleagues[index];
+                    final isHighlighted =
+                        highlighted != null &&
+                        person.id == highlighted.id &&
+                        person.name == highlighted.name;
+                    return Container(
+                      padding: const EdgeInsets.all(AppSpace.x12),
+                      decoration: BoxDecoration(
+                        color: isHighlighted
+                            ? AppColors.brandTint
+                            : AppColors.bg,
+                        borderRadius: BorderRadius.circular(AppRadii.tile),
+                        border: Border.all(
+                          color: isHighlighted
+                              ? AppColors.brandTintBorder
+                              : AppColors.line2,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          AppAvatar.toned(name: person.name, size: 38),
+                          const SizedBox(width: AppSpace.x12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  person.name,
+                                  style: AppText.cardTitle.copyWith(
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                if (person.leaveType != null &&
+                                    person.leaveType!.isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Text(person.leaveType!, style: AppText.meta),
+                                ],
+                              ],
+                            ),
+                          ),
+                          StatusChip(
+                            person.leaveType?.isNotEmpty == true
+                                ? person.leaveType!
+                                : 'On leave',
+                            tone: StatusTone.neutral,
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }
 
 class AnnouncementCard extends StatelessWidget {

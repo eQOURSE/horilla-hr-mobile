@@ -24,6 +24,7 @@ class NotificationsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final inbox = ref.watch(notificationInboxProvider);
     final unread = inbox.value?.unreadCount ?? 0;
+    final hasItems = inbox.value != null && !inbox.value!.isEmpty;
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -35,9 +36,14 @@ class NotificationsScreen extends ConsumerWidget {
             trailing: unread > 0
                 ? TopBarAction(
                     label: 'Mark read',
-                    onTap: () => markAllNotificationsRead(ref),
+                    onTap: () => _markAllRead(context, ref),
                   )
-                : null,
+                : (hasItems
+                      ? TopBarAction(
+                          label: 'Clear all',
+                          onTap: () => _clearAll(context, ref),
+                        )
+                      : null),
           ),
           Expanded(
             child: RefreshIndicator(
@@ -50,6 +56,32 @@ class NotificationsScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _markAllRead(BuildContext context, WidgetRef ref) async {
+    try {
+      await markAllNotificationsRead(ref);
+      if (context.mounted) {
+        ref.read(toastProvider.notifier).show('All notifications marked read.');
+      }
+    } on ApiFailure catch (e) {
+      if (context.mounted) {
+        ref.read(toastProvider.notifier).show(e.message, tone: ToastTone.error);
+      }
+    }
+  }
+
+  Future<void> _clearAll(BuildContext context, WidgetRef ref) async {
+    try {
+      await clearAllNotifications(ref);
+      if (context.mounted) {
+        ref.read(toastProvider.notifier).show('Notifications cleared.');
+      }
+    } on ApiFailure catch (e) {
+      if (context.mounted) {
+        ref.read(toastProvider.notifier).show(e.message, tone: ToastTone.error);
+      }
+    }
   }
 
   Widget _body(
@@ -318,7 +350,7 @@ class _NotificationRow extends ConsumerWidget {
         // Read ones recede: lighter border, no lift.
         borderColor: unread ? AppColors.cardBorder : AppColors.line2,
         shadow: unread,
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+        padding: EdgeInsets.fromLTRB(18, 16, unread ? 18 : 10, 16),
         onTap: () async {
           final api = ref.read(notificationsApiProvider);
           final route = Uri.tryParse(notification.redirect ?? '');
@@ -375,12 +407,40 @@ class _NotificationRow extends ConsumerWidget {
             ),
             if (time != null) ...[
               const SizedBox(width: AppSpace.x10),
-              Text(
-                DateFormat(today ? 'HH:mm' : 'd MMM').format(time),
-                style: AppText.mono.copyWith(
-                  fontSize: 11,
+              Padding(
+                padding: EdgeInsets.only(top: unread ? 0 : 2),
+                child: Text(
+                  DateFormat(today ? 'HH:mm' : 'd MMM').format(time),
+                  style: AppText.mono.copyWith(
+                    fontSize: 11,
+                    color: AppColors.ink4,
+                  ),
+                ),
+              ),
+            ],
+            if (!unread) ...[
+              const SizedBox(width: AppSpace.x4),
+              IconButton(
+                tooltip: 'Clear notification',
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                padding: EdgeInsets.zero,
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(
+                  Icons.close_rounded,
+                  size: 16,
                   color: AppColors.ink4,
                 ),
+                onPressed: () async {
+                  try {
+                    await clearSingleNotification(ref, notification.id);
+                  } on ApiFailure catch (e) {
+                    if (context.mounted) {
+                      ref
+                          .read(toastProvider.notifier)
+                          .show(e.message, tone: ToastTone.error);
+                    }
+                  }
+                },
               ),
             ],
           ],
