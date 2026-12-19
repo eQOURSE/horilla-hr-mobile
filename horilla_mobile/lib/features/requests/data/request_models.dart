@@ -265,19 +265,19 @@ class AssetRequestDraft {
   };
 }
 
-/// An expense claim. Receipt capture is not built in this pass --
-/// `attachment` is optional server-side, so a claim without one is a
-/// complete, valid request, not a partial one.
+/// An expense claim with optional receipt image or PDF attachment.
 class ReimbursementDraft {
   const ReimbursementDraft({
     required this.title,
     required this.amount,
     required this.incurredOn,
+    this.attachmentPath,
   });
 
   final String title;
   final double amount;
   final DateTime incurredOn;
+  final String? attachmentPath;
 
   // `type`, `badge_id` and `employee_full_name` are required by the
   // serializer's validation despite being derived server-side from

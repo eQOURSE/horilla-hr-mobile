@@ -69,6 +69,8 @@ final List<(String name, String path, Object? extra)> _shots = [
   ('performance-feedback', '/me/performance', null),
   ('performance-meetings', '/me/performance', null),
   ('payslip-detail', '/requests/payslips/42', null),
+  ('home-on-leave-today', '/home', null),
+  ('reimburse-receipt', '/requests/reimburse', null),
 ];
 
 class _PreviewLocationService implements LocationService {
@@ -907,6 +909,17 @@ void main() {
         }
       }
 
+      if (name == 'home-on-leave-today') {
+        final onLeave = find.text('On leave today');
+        if (onLeave.evaluate().isNotEmpty) {
+          await tester.ensureVisible(onLeave.first);
+          await tester.tap(onLeave.first);
+          for (var i = 0; i < 6; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+        }
+      }
+
       if (name == 'performance-kr-detail') {
         final target = find.text('Ship Mobile Update #3 (OKRs & Feedback)');
         if (target.evaluate().isNotEmpty) {
@@ -943,6 +956,17 @@ void main() {
       await tester.pump();
       final render =
           boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      if (name == 'home-on-leave-today') {
+        final onLeave = find.text('On leave today');
+        if (onLeave.evaluate().isNotEmpty) {
+          await tester.ensureVisible(onLeave.first);
+          await tester.tap(onLeave.first);
+          for (var i = 0; i < 6; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+        }
+      }
+
       if (name == 'performance-kr-detail') {
         final target = find.text('Ship Mobile Update #3 (OKRs & Feedback)');
         if (target.evaluate().isNotEmpty) {
@@ -981,6 +1005,15 @@ void main() {
       if (name == 'leave-detail') {
         Navigator.of(tester.element(find.byType(Scaffold).first)).maybePop();
         await tester.pump(const Duration(milliseconds: 300));
+      }
+      if (name == 'home-on-leave-today') {
+        final sheetLabel = find.text('Colleagues with approved leave today.');
+        if (sheetLabel.evaluate().isNotEmpty) {
+          Navigator.of(tester.element(sheetLabel.first)).pop();
+          for (var i = 0; i < 6; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+        }
       }
       if (name == 'performance-kr-detail') {
         final krLabel = find.text('KEY RESULTS');

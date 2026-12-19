@@ -41,18 +41,25 @@ enum LeaveStatus {
 }
 
 class LeaveType {
-  const LeaveType({required this.id, required this.name});
+  const LeaveType({
+    required this.id,
+    required this.name,
+    this.requireAttachment = false,
+  });
 
   final int id;
   final String name;
+  final bool requireAttachment;
 
   static LeaveType? fromJson(Object? value) {
     if (value is! Map<String, dynamic>) return null;
     final name = value['name'];
     if (name is! String || name.isEmpty) return null;
+    final req = value['require_attachment'];
     return LeaveType(
       id: value['id'] is int ? value['id'] as int : 0,
       name: name,
+      requireAttachment: req == 'yes' || req == true,
     );
   }
 }
@@ -213,6 +220,7 @@ class LeaveApplication {
     required this.endBreakdown,
     required this.reason,
     this.payPreference,
+    this.attachmentPath,
   });
 
   final int leaveTypeId;
@@ -222,6 +230,7 @@ class LeaveApplication {
   final LeaveBreakdown endBreakdown;
   final String reason;
   final String? payPreference;
+  final String? attachmentPath;
 
   /// Days this request consumes.
   ///

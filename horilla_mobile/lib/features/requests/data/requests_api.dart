@@ -218,10 +218,14 @@ class RequestsApi {
     int employeeId,
   ) async {
     try {
-      await _dio.post<dynamic>(
-        '/payroll/reimbusement/',
-        data: draft.toJson(employeeId),
-      );
+      final fields = draft.toJson(employeeId);
+      final Object payload = draft.attachmentPath != null
+          ? FormData.fromMap({
+              ...fields,
+              'attachment': await MultipartFile.fromFile(draft.attachmentPath!),
+            })
+          : fields;
+      await _dio.post<dynamic>('/payroll/reimbusement/', data: payload);
     } on DioException catch (e) {
       final failure = e.error;
       throw failure is ApiFailure ? failure : const ApiUnknown();
