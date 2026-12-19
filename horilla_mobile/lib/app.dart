@@ -9,6 +9,7 @@ import 'core/auth/session.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/tokens.dart';
+import 'features/notifications/data/notification_alerts.dart';
 import 'shared/widgets/horilla_mark.dart';
 import 'shared/widgets/toast.dart';
 
@@ -81,8 +82,9 @@ class _AppRouterState extends ConsumerState<_AppRouter> {
       // the navigation that usually follows it. The biometric gate sits
       // outside the toast host, so a lock screen is never seen carrying a
       // stray toast meant for whatever was open before.
-      builder: (context, child) =>
-          BiometricGate(child: ToastHost(child: child!)),
+      builder: (context, child) => NotificationAlertObserver(
+        child: BiometricGate(child: ToastHost(child: child!)),
+      ),
     );
   }
 }
