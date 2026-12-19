@@ -11,12 +11,16 @@ class NotificationsApi {
 
   final Dio _dio;
 
-  Future<List<AppNotification>> fetchAll() async {
+  Future<List<AppNotification>> fetchAll() => _fetchList('all');
+
+  Future<List<AppNotification>> fetchUnread() => _fetchList('unread');
+
+  Future<List<AppNotification>> _fetchList(String kind) async {
     try {
       // Note the doubled segment: the route really is
       // /notifications/notifications/list/<type>.
       final response = await _dio.get<dynamic>(
-        '/notifications/notifications/list/all',
+        '/notifications/notifications/list/$kind',
         queryParameters: {'page_size': 50},
       );
 
@@ -91,6 +95,24 @@ class NotificationsApi {
       throw failure is ApiFailure ? failure : const ApiUnknown();
     }
   }
+
+  Future<void> deleteOne(int id) async {
+    try {
+      await _dio.delete<dynamic>('/notifications/notifications/$id/');
+    } on DioException catch (e) {
+      final failure = e.error;
+      throw failure is ApiFailure ? failure : const ApiUnknown();
+    }
+  }
+
+  Future<void> deleteAll() async {
+    try {
+      await _dio.delete<dynamic>('/notifications/notifications/bulk-delete/');
+    } on DioException catch (e) {
+      final failure = e.error;
+      throw failure is ApiFailure ? failure : const ApiUnknown();
+    }
+  }
 }
 
 final notificationsApiProvider = Provider<NotificationsApi>(
@@ -107,6 +129,20 @@ final notificationInboxProvider = FutureProvider<NotificationInbox>((
 /// Marks everything read, then refreshes both this screen and home's badge.
 Future<void> markAllNotificationsRead(WidgetRef ref) async {
   await ref.read(notificationsApiProvider).markAllRead();
+  ref.invalidate(notificationInboxProvider);
+  ref.invalidate(homeProvider);
+}
+
+/// Clears all read notifications (after all are read), then refreshes inbox.
+Future<void> clearAllNotifications(WidgetRef ref) async {
+  await ref.read(notificationsApiProvider).deleteAll();
+  ref.invalidate(notificationInboxProvider);
+  ref.invalidate(homeProvider);
+}
+
+/// Deletes a single notification and refreshes inbox + home badge.
+Future<void> clearSingleNotification(WidgetRef ref, int id) async {
+  await ref.read(notificationsApiProvider).deleteOne(id);
   ref.invalidate(notificationInboxProvider);
   ref.invalidate(homeProvider);
 }

@@ -6,21 +6,17 @@ import 'package:intl/intl.dart';
 import '../../../core/api/api_failure.dart';
 import '../../../core/auth/session.dart';
 import '../../../core/theme/tokens.dart';
+import '../../../shared/utils/attachment_picker.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_primitives.dart';
 import '../../../shared/widgets/app_top_bar.dart';
+import '../../../shared/widgets/attachment_picker_card.dart';
 import '../../../shared/widgets/toast.dart';
 import '../data/request_models.dart';
 import '../data/requests_api.dart';
 
-/// Screen 12 of the handoff: an expense claim.
-///
-/// No receipt capture in this pass. `attachment` is a nullable field
-/// server-side, so a claim without one is a complete, valid request, not a
-/// partial one -- and camera/file-picker access is a real dependency and a
-/// permission prompt to add for a screen that works without it. Add
-/// `image_picker` here when a receipt is actually asked for.
+/// Screen 12 of the handoff: an expense claim with optional receipt upload.
 class ReimburseScreen extends ConsumerStatefulWidget {
   const ReimburseScreen({super.key});
 
@@ -32,11 +28,36 @@ class _ReimburseScreenState extends ConsumerState<ReimburseScreen> {
   final _title = TextEditingController();
   final _amount = TextEditingController();
   DateTime _incurredOn = DateUtils.dateOnly(DateTime.now());
+  PickedAttachment? _attachment;
+  bool _pickingAttachment = false;
 
   bool _busy = false;
   String? _error;
   String? _titleError;
   String? _amountError;
+
+  Future<void> _pickAttachment({required bool camera}) async {
+    if (_pickingAttachment || _busy) return;
+    setState(() => _pickingAttachment = true);
+    try {
+      final picker = ref.read(attachmentPickerProvider);
+      final picked = camera
+          ? await picker.capturePhoto()
+          : await picker.pickFile(allowPdf: true);
+      if (!mounted) return;
+      if (picked != null) {
+        setState(() => _attachment = picked);
+      }
+    } catch (_) {
+      if (mounted) {
+        ref
+            .read(toastProvider.notifier)
+            .show('Could not read selected receipt.', tone: ToastTone.error);
+      }
+    } finally {
+      if (mounted) setState(() => _pickingAttachment = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -93,12 +114,19 @@ class _ReimburseScreenState extends ConsumerState<ReimburseScreen> {
               title: title,
               amount: amount,
               incurredOn: _incurredOn,
+              attachmentPath: _attachment?.path,
             ),
             session.user.id,
           );
       ref.invalidate(requestInboxProvider);
       ref.read(toastProvider.notifier).show('Reimbursement claim submitted');
-      if (mounted) context.pop(true);
+      if (mounted) {
+        if (context.canPop()) {
+          context.pop(true);
+        } else {
+          context.go('/requests');
+        }
+      }
     } on ApiFailure catch (failure) {
       if (mounted) setState(() => _error = failure.message);
     } finally {
@@ -224,6 +252,18 @@ class _ReimburseScreenState extends ConsumerState<ReimburseScreen> {
                       ),
                     ),
                   ),
+                ),
+
+                const SizedBox(height: AppSpace.x14),
+                AttachmentPickerCard(
+                  title: 'Receipt',
+                  subtitle: 'Attach a receipt photo or PDF invoice (optional).',
+                  requiredField: false,
+                  attachment: _attachment,
+                  busy: _pickingAttachment,
+                  onPickFile: () => _pickAttachment(camera: false),
+                  onCapturePhoto: () => _pickAttachment(camera: true),
+                  onRemove: () => setState(() => _attachment = null),
                 ),
 
                 const SizedBox(height: AppSpace.x20),

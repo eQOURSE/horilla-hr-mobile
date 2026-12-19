@@ -68,9 +68,18 @@ class LeaveApi {
   /// server did not say.
   Future<int?> apply(LeaveApplication application, int employeeId) async {
     try {
+      final fields = application.toJson(employeeId);
+      final Object payload = application.attachmentPath != null
+          ? FormData.fromMap({
+              ...fields,
+              'attachment': await MultipartFile.fromFile(
+                application.attachmentPath!,
+              ),
+            })
+          : fields;
       final response = await _dio.post<dynamic>(
         '/leave/user-request/',
-        data: application.toJson(employeeId),
+        data: payload,
       );
       final body = response.data;
       final id = body is Map ? body['id'] : null;

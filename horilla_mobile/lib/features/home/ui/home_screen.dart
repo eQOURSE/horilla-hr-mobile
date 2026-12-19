@@ -218,7 +218,13 @@ class _HomeBody extends ConsumerWidget {
                 const SizedBox(height: AppSpace.x16),
                 OnLeaveToday(
                   colleagues: data.onLeaveToday,
-                  onTap: () => context.go('/team'),
+                  onTap: () =>
+                      showOnLeaveTodaySheet(context, data.onLeaveToday),
+                  onSelectColleague: (colleague) => showOnLeaveTodaySheet(
+                    context,
+                    data.onLeaveToday,
+                    highlighted: colleague,
+                  ),
                 ),
               ],
 

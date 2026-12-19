@@ -7,10 +7,12 @@ import 'package:intl/intl.dart';
 import '../../../core/api/api_failure.dart';
 import '../../../core/auth/session.dart';
 import '../../../core/theme/tokens.dart';
+import '../../../shared/utils/attachment_picker.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_primitives.dart';
 import '../../../shared/widgets/app_top_bar.dart';
+import '../../../shared/widgets/attachment_picker_card.dart';
 import '../../../shared/widgets/pressable.dart';
 import '../../../shared/widgets/toast.dart';
 import '../data/leave_api.dart';
@@ -40,9 +42,12 @@ class _LeaveApplyScreenState extends ConsumerState<LeaveApplyScreen> {
   LeaveBreakdown _startBreakdown = LeaveBreakdown.fullDay;
   LeaveBreakdown _endBreakdown = LeaveBreakdown.fullDay;
 
+  PickedAttachment? _attachment;
+  bool _pickingAttachment = false;
   bool _busy = false;
   String? _error;
   String? _reasonError;
+  String? _attachmentError;
 
   @override
   void dispose() {
@@ -65,7 +70,34 @@ class _LeaveApplyScreenState extends ConsumerState<LeaveApplyScreen> {
       endBreakdown: single ? _startBreakdown : _endBreakdown,
       reason: _reason.text.trim(),
       payPreference: selected.usesSharedBalance ? _payPreference : null,
+      attachmentPath: _attachment?.path,
     );
+  }
+
+  Future<void> _pickAttachment({required bool camera}) async {
+    if (_pickingAttachment || _busy) return;
+    setState(() => _pickingAttachment = true);
+    try {
+      final picker = ref.read(attachmentPickerProvider);
+      final picked = camera
+          ? await picker.capturePhoto()
+          : await picker.pickFile(allowPdf: true);
+      if (!mounted) return;
+      if (picked != null) {
+        setState(() {
+          _attachment = picked;
+          _attachmentError = null;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        ref
+            .read(toastProvider.notifier)
+            .show('Could not read selected attachment.', tone: ToastTone.error);
+      }
+    } finally {
+      if (mounted) setState(() => _pickingAttachment = false);
+    }
   }
 
   /// Tap a start day, then an end day. A tap before the start, or after a
@@ -91,6 +123,7 @@ class _LeaveApplyScreenState extends ConsumerState<LeaveApplyScreen> {
     setState(() {
       _error = null;
       _reasonError = null;
+      _attachmentError = null;
     });
 
     if (_selected == null) {
@@ -103,6 +136,13 @@ class _LeaveApplyScreenState extends ConsumerState<LeaveApplyScreen> {
     }
     if (application.reason.isEmpty) {
       setState(() => _reasonError = 'Give a reason for your request.');
+      return;
+    }
+    if (_selected!.type.requireAttachment && _attachment == null) {
+      setState(
+        () => _attachmentError =
+            'Attach a supporting document for this leave type.',
+      );
       return;
     }
     if (session == null) return;
@@ -140,7 +180,10 @@ class _LeaveApplyScreenState extends ConsumerState<LeaveApplyScreen> {
       setState(() {
         if (failure is ApiValidation) {
           _reasonError = failure.forField('description');
-          _error = _reasonError == null ? failure.message : null;
+          _attachmentError = failure.forField('attachment');
+          _error = (_reasonError == null && _attachmentError == null)
+              ? failure.message
+              : null;
         } else {
           _error = failure.message;
         }
@@ -379,6 +422,21 @@ class _LeaveApplyScreenState extends ConsumerState<LeaveApplyScreen> {
                     style: AppText.meta.copyWith(color: AppColors.danger),
                   ),
                 ],
+
+                const SizedBox(height: AppSpace.x12),
+                AttachmentPickerCard(
+                  title: 'Supporting document',
+                  subtitle: (_selected?.type.requireAttachment ?? false)
+                      ? 'This leave type requires a photo or PDF.'
+                      : 'Attach a doctor note, itinerary, or PDF (optional).',
+                  requiredField: _selected?.type.requireAttachment ?? false,
+                  attachment: _attachment,
+                  busy: _pickingAttachment,
+                  errorText: _attachmentError,
+                  onPickFile: () => _pickAttachment(camera: false),
+                  onCapturePhoto: () => _pickAttachment(camera: true),
+                  onRemove: () => setState(() => _attachment = null),
+                ),
 
                 const SizedBox(height: AppSpace.x20),
                 AppButton(
