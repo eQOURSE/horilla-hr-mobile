@@ -42,12 +42,16 @@ class ApprovalsController extends AsyncNotifier<ApprovalInbox> {
       _fetched = const [];
       return ApprovalInbox.empty;
     }
+    final serverCurrency = session.capabilities.currencySymbol;
     _fetched =
         (await ref
                 .read(approvalsApiProvider)
                 .fetchInbox(
                   selfId: session.user.id,
-                  currencySymbol: session.capabilities.currencySymbol,
+                  currencySymbol:
+                      (serverCurrency != null && serverCurrency.isNotEmpty)
+                      ? serverCurrency
+                      : '₹',
                 ))
             .items;
     return _visible();
