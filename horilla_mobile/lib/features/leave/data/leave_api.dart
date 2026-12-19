@@ -10,6 +10,16 @@ class LeaveApi {
 
   final Dio _dio;
 
+  Future<List<LeaveBalance>> fetchBalances() async {
+    try {
+      final response = await _dio.get<dynamic>('/leave/available-leave/');
+      return _list(response.data, LeaveBalance.fromJson);
+    } on DioException catch (e) {
+      final failure = e.error;
+      throw failure is ApiFailure ? failure : const ApiUnknown();
+    }
+  }
+
   /// Balances, my requests and upcoming holidays.
   ///
   /// Three separate resources, so three requests, issued concurrently. There
@@ -18,15 +28,20 @@ class LeaveApi {
   Future<LeaveOverview> fetchOverview() async {
     try {
       final responses = await Future.wait([
-        _dio.get<dynamic>('/leave/available-leave/'),
+        fetchBalances(),
         _dio.get<dynamic>('/leave/user-request/'),
         _dio.get<dynamic>('/leave/holiday/'),
       ]);
 
       return LeaveOverview(
-        balances: _list(responses[0].data, LeaveBalance.fromJson),
-        requests: _list(responses[1].data, LeaveRequestSummary.fromJson),
-        holidays: _upcoming(_list(responses[2].data, Holiday.fromJson)),
+        balances: responses[0] as List<LeaveBalance>,
+        requests: _list(
+          (responses[1] as Response<dynamic>).data,
+          LeaveRequestSummary.fromJson,
+        ),
+        holidays: _upcoming(
+          _list((responses[2] as Response<dynamic>).data, Holiday.fromJson),
+        ),
       );
     } on DioException catch (e) {
       final failure = e.error;
@@ -81,6 +96,20 @@ class LeaveApi {
     }
   }
 
+  /// Requests cancellation of an already-approved leave (stays approved until
+  /// reviewed by the manager).
+  Future<void> requestCancellation(int requestId, {String reason = ''}) async {
+    try {
+      await _dio.put<dynamic>(
+        '/leave/cancel/$requestId/',
+        data: {if (reason.trim().isNotEmpty) 'reason': reason.trim()},
+      );
+    } on DioException catch (e) {
+      final failure = e.error;
+      throw failure is ApiFailure ? failure : const ApiUnknown();
+    }
+  }
+
   /// Handles both a paginated envelope and a bare list, because this API is
   /// not consistent about which it returns.
   List<T> _list<T>(Object? body, T? Function(Object?) item) {
@@ -104,6 +133,10 @@ class LeaveApi {
 
 final leaveApiProvider = Provider<LeaveApi>(
   (ref) => LeaveApi(ref.watch(apiClientProvider).dio),
+);
+
+final leaveBalancesProvider = FutureProvider.autoDispose<List<LeaveBalance>>(
+  (ref) => ref.watch(leaveApiProvider).fetchBalances(),
 );
 
 final leaveOverviewProvider = FutureProvider<LeaveOverview>((ref) {

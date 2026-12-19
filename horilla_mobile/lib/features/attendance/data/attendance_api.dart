@@ -102,12 +102,28 @@ class AttendanceApi {
   /// AttendanceRequestView.post). Left unhandled, a rejected correction would
   /// tell the person "that is no longer available", sending them to look for
   /// a missing record instead of at the field they got wrong.
-  Future<void> requestCorrection(AttendanceCorrection correction) async {
-    try {
-      await _dio.put<dynamic>(
-        '/attendance/attendance-request/${correction.attendanceId}',
-        data: correction.toJson(),
+  Future<void> requestCorrection(AttendanceCorrection correction) =>
+      _submitAttendanceRequest(
+        () => _dio.put<dynamic>(
+          '/attendance/attendance-request/${correction.attendanceId}',
+          data: correction.toJson(),
+        ),
       );
+
+  /// Creates a missed-punch attendance request for a day without a row yet.
+  Future<void> createMissedPunch(AttendanceCorrection correction) =>
+      _submitAttendanceRequest(
+        () => _dio.post<dynamic>(
+          '/attendance/attendance-request/',
+          data: correction.toJson(),
+        ),
+      );
+
+  Future<void> _submitAttendanceRequest(
+    Future<Response<dynamic>> Function() send,
+  ) async {
+    try {
+      await send();
     } on DioException catch (e) {
       final failure = e.error;
       if (failure is ApiNotFound) {
@@ -116,7 +132,7 @@ class AttendanceApi {
         if (reason is ApiValidation) throw reason;
         throw const ApiValidation(
           {},
-          'The server rejected this correction. Check the times and try '
+          'The server rejected this request. Check the date/times and try '
           'again.',
         );
       }

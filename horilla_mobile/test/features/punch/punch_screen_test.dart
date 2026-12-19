@@ -11,6 +11,7 @@
 /// absence.
 library;
 
+import 'dart:typed_data';
 import 'dart:ui' show SemanticsAction;
 
 import 'package:flutter/material.dart';
@@ -18,33 +19,46 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:horilla_mobile/core/theme/app_theme.dart';
-import 'package:horilla_mobile/features/home/data/home_models.dart';
-import 'package:horilla_mobile/features/punch/data/punch_controller.dart';
-import 'package:horilla_mobile/features/punch/ui/punch_screen.dart';
-import 'package:horilla_mobile/l10n/app_localizations.dart';
-import 'package:horilla_mobile/shared/widgets/hold_to_confirm_button.dart';
+import 'package:eqourse_work/core/theme/app_theme.dart';
+import 'package:eqourse_work/features/home/data/home_models.dart';
+import 'package:eqourse_work/features/punch/data/location_service.dart';
+import 'package:eqourse_work/features/punch/data/punch_controller.dart';
+import 'package:eqourse_work/features/punch/ui/punch_photo_capture_screen.dart';
+import 'package:eqourse_work/features/punch/ui/punch_screen.dart';
+import 'package:eqourse_work/l10n/app_localizations.dart';
+import 'package:eqourse_work/shared/widgets/hold_to_confirm_button.dart';
 
 /// Public API only: PunchController's network call is private to the app's
 /// library, so faking it here can't accidentally exercise it.
 class _FakePunchController implements PunchController {
   int submitCalls = 0;
+  PunchPreparation? submitted;
+  String? warning;
 
   @override
   Future<PunchPreparation> prepare({
     required bool isClockingIn,
     required GeofenceState geofence,
-  }) async => PunchPreparation(isClockingIn: isClockingIn);
+  }) async => PunchPreparation(
+    isClockingIn: isClockingIn,
+    coordinates: const Coordinates(
+      latitude: 25.14402,
+      longitude: 75.84506,
+      accuracy: 10,
+    ),
+  );
 
   @override
-  Future<void> submit(PunchPreparation preparation) async {
+  Future<String?> submit(PunchPreparation preparation) async {
     submitCalls++;
+    submitted = preparation;
     // A second call is exactly the server behaviour this bug produced: the
     // real endpoint has no queue, so calling it twice for one hold is the
     // "already checked out" failure, not a success.
     if (submitCalls > 1) {
       throw StateError('submit() called again after it already succeeded');
     }
+    return warning;
   }
 }
 
@@ -74,6 +88,22 @@ Future<void> _pumpPunch(WidgetTester tester, _FakePunchController fake) async {
           ),
           clockInTime: '09:02',
         ),
+        routes: [
+          GoRoute(
+            path: 'face-check',
+            builder: (context, _) => Scaffold(
+              body: TextButton(
+                onPressed: () => context.pop(
+                  PunchPhotoCaptureResult(
+                    jpegBytes: Uint8List.fromList([1, 2, 3]),
+                    capturedAt: DateTime.utc(2026, 11, 27),
+                  ),
+                ),
+                child: const Text('Use test photo'),
+              ),
+            ),
+          ),
+        ],
       ),
     ],
   );
@@ -129,6 +159,32 @@ Future<void> pumpTicks(
 
 void main() {
   testWidgets(
+    'a saved checkout pending approval shows a warning before returning home',
+    (tester) async {
+      final fake = _FakePunchController()
+        ..warning = 'Attendance is pending HR or GM approval.';
+      await _pumpPunch(tester, fake);
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(HoldToConfirmButton)),
+      );
+      await pumpTicks(tester, const Duration(milliseconds: 1300));
+      await gesture.up();
+      await pumpTicks(tester, const Duration(milliseconds: 350));
+      await tester.tap(find.text('Use test photo'));
+      await pumpTicks(tester, const Duration(milliseconds: 350));
+      expect(fake.submitCalls, 1);
+      expect(find.text('Checkout saved'), findsOneWidget);
+      expect(
+        find.text('Attendance is pending HR or GM approval.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('OK'));
+      await pumpTicks(tester, const Duration(milliseconds: 350));
+      expect(find.text('HOME'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'a completed check-out shows a confirmed state before the screen changes',
     (tester) async {
       final semantics = tester.ensureSemantics();
@@ -153,16 +209,24 @@ void main() {
         // starts slightly after this loop's clock does.
         await pumpTicks(tester, const Duration(milliseconds: 1300));
 
-        // The moment the hold completes, before the screen has changed:
-        // exactly one submit, and something on screen unambiguously says so.
+        await gesture.up();
+        await pumpTicks(tester, const Duration(milliseconds: 350));
+        expect(find.text('Use test photo'), findsOneWidget);
+        expect(fake.submitCalls, 0);
+
+        await tester.tap(find.text('Use test photo'));
+        await pumpTicks(tester, const Duration(milliseconds: 350));
+
+        // The confirmation is visible before navigation, and the punch
+        // includes the captured photo.
         expect(fake.submitCalls, 1);
+        expect(fake.submitted?.faceImage, orderedEquals([1, 2, 3]));
         expect(find.text('Checked out'), findsOneWidget);
 
         // The hold control itself is gone -- there is nothing left to press
         // that could trigger a second, now-invalid, check-out.
         expect(find.byType(HoldToConfirmButton), findsNothing);
 
-        await gesture.up();
         // Past the confirmation pause, the screen has actually moved on.
         await pumpTicks(tester, const Duration(milliseconds: 950));
         expect(find.text('HOME'), findsOneWidget);

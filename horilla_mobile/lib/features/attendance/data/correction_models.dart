@@ -16,7 +16,7 @@ import 'package:flutter/foundation.dart';
 @immutable
 class AttendanceCorrection {
   const AttendanceCorrection({
-    required this.attendanceId,
+    this.attendanceId,
     required this.employeeId,
     required this.attendanceDate,
     required this.clockIn,
@@ -27,7 +27,7 @@ class AttendanceCorrection {
     this.minimumHour,
   });
 
-  final int attendanceId;
+  final int? attendanceId;
   final int employeeId;
   final DateTime attendanceDate;
 

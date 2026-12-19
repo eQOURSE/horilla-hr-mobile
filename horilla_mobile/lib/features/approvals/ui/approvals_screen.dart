@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +11,7 @@ import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_filter_chip.dart';
 import '../../../shared/widgets/app_primitives.dart';
 import '../../../shared/widgets/app_top_bar.dart';
+import '../../../shared/widgets/empty_state_illustration.dart';
 import '../../../shared/widgets/error_state_card.dart';
 import '../data/approval_models.dart';
 import '../data/approvals_controller.dart';
@@ -26,7 +29,76 @@ class ApprovalsScreen extends ConsumerStatefulWidget {
 }
 
 class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen> {
+  static const _removalDuration = Duration(milliseconds: 220);
+
   ApprovalFilter _filter = ApprovalFilter.all;
+  List<ApprovalItem> _renderedItems = const [];
+  final Map<String, Timer> _removalTimers = {};
+
+  @override
+  void dispose() {
+    for (final timer in _removalTimers.values) {
+      timer.cancel();
+    }
+    _removalTimers.clear();
+    super.dispose();
+  }
+
+  void _syncItems(List<ApprovalItem> visible, {required bool animate}) {
+    final visibleKeys = {for (final item in visible) item.key};
+
+    // Any item that came back (e.g. Undo) cancels its pending removal.
+    for (final key in visibleKeys) {
+      _removalTimers.remove(key)?.cancel();
+    }
+
+    if (!animate) {
+      for (final timer in _removalTimers.values) {
+        timer.cancel();
+      }
+      _removalTimers.clear();
+      _renderedItems = visible;
+      return;
+    }
+
+    final previousByKey = {for (final item in _renderedItems) item.key: item};
+    for (final item in _renderedItems) {
+      if (!visibleKeys.contains(item.key) &&
+          !_removalTimers.containsKey(item.key)) {
+        _removalTimers[item.key] = Timer(_removalDuration, () {
+          _removalTimers.remove(item.key);
+          if (mounted) {
+            setState(() {
+              _renderedItems = _renderedItems
+                  .where((entry) => entry.key != item.key)
+                  .toList();
+            });
+          }
+        });
+      }
+    }
+
+    // Preserve departing cards in place while inserting/updating live items.
+    final next = <ApprovalItem>[];
+    final seen = <String>{};
+    for (final old in _renderedItems) {
+      if (_removalTimers.containsKey(old.key)) {
+        next.add(old);
+        seen.add(old.key);
+      } else if (visibleKeys.contains(old.key)) {
+        final updated = visible.firstWhere((item) => item.key == old.key);
+        next.add(updated);
+        seen.add(old.key);
+      }
+    }
+    for (final item in visible) {
+      if (!seen.contains(item.key)) {
+        next.add(previousByKey[item.key] ?? item);
+        seen.add(item.key);
+      }
+    }
+    _renderedItems = next;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +121,12 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen> {
             child: RefreshIndicator(
               color: AppColors.brandStrong,
               onRefresh: () async => ref.refresh(approvalsProvider.future),
-              child: _body(inbox),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeOutCubic,
+                child: _body(inbox),
+              ),
             ),
           ),
         ],
@@ -63,11 +140,13 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen> {
       final error = inbox.error;
       if (error != null) {
         return ErrorStateCard(
+          key: const ValueKey('error'),
           failure: error is ApiFailure ? error : const ApiUnknown(),
           onRetry: () => ref.invalidate(approvalsProvider),
         );
       }
       return ListView(
+        key: const ValueKey('skeleton'),
         padding: const EdgeInsets.all(AppSpace.screen),
         children: const [
           AppCard.skeleton(height: 190),
@@ -78,9 +157,13 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen> {
     }
 
     final visible = data.visible(_filter);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    _syncItems(visible, animate: !reduceMotion);
     final controller = ref.read(approvalsProvider.notifier);
 
     return ListView(
+      key: const ValueKey('data'),
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
         AppSpace.screen,
         AppSpace.x6,
@@ -96,26 +179,78 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen> {
               AppFilterChip(
                 label: '${filter.label} · ${data.countFor(filter)}',
                 selected: _filter == filter,
-                onTap: () => setState(() => _filter = filter),
+                onTap: () => setState(() {
+                  _filter = filter;
+                  _renderedItems = data.visible(filter);
+                  for (final timer in _removalTimers.values) {
+                    timer.cancel();
+                  }
+                  _removalTimers.clear();
+                }),
               ),
           ],
         ),
         const SizedBox(height: AppSpace.x16),
-        if (visible.isEmpty)
-          const _AllCaughtUp()
-        else
-          for (final item in visible) ...[
-            _ApprovalCard(
-              key: ValueKey(item.key),
-              item: item,
-              onApprove: () => controller.decide(item, approve: true),
-              onReject: item.canReject
-                  ? () => controller.decide(item, approve: false)
-                  : null,
+        for (final item in _renderedItems)
+          _AnimatedRemovalCard(
+            key: ValueKey('slot-${item.key}'),
+            removing: _removalTimers.containsKey(item.key),
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.x12),
+              child: _ApprovalCard(
+                key: ValueKey(item.key),
+                item: item,
+                onApprove: () => controller.decide(item, approve: true),
+                onReject: item.canReject
+                    ? () => controller.decide(item, approve: false)
+                    : null,
+              ),
             ),
-            const SizedBox(height: AppSpace.x12),
-          ],
+          ),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 220),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeOutCubic,
+          child: visible.isEmpty
+              ? const _AllCaughtUp(key: ValueKey('empty'))
+              : const SizedBox.shrink(key: ValueKey('non-empty')),
+        ),
       ],
+    );
+  }
+}
+
+class _AnimatedRemovalCard extends StatelessWidget {
+  const _AnimatedRemovalCard({
+    super.key,
+    required this.removing,
+    required this.child,
+  });
+
+  final bool removing;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      ignoring: removing,
+      child: AnimatedSize(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: AnimatedOpacity(
+          opacity: removing ? 0 : 1,
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          child: ClipRect(
+            child: Align(
+              alignment: Alignment.topCenter,
+              heightFactor: removing ? 0.0 : 1.0,
+              child: child,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -261,7 +396,7 @@ class _ApprovalCard extends StatelessWidget {
 }
 
 class _AllCaughtUp extends StatelessWidget {
-  const _AllCaughtUp();
+  const _AllCaughtUp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -269,15 +404,7 @@ class _AllCaughtUp extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpace.x20),
       child: Column(
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: AppColors.successBg,
-              borderRadius: BorderRadius.circular(AppRadii.iconTile),
-            ),
-            child: const Icon(Icons.check, color: AppColors.success),
-          ),
+          const EmptyStateIllustration(kind: EmptyStateKind.allCaughtUp),
           const SizedBox(height: AppSpace.x12),
           Text('All caught up', style: AppText.cardTitle),
           const SizedBox(height: AppSpace.x4),

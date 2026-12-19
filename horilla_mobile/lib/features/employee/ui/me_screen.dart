@@ -5,11 +5,15 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../core/auth/biometric_lock.dart';
 import '../../../core/auth/session.dart';
+import '../../../core/scope.dart';
 import '../../../core/theme/tokens.dart';
+import '../../../shared/utils/external_links.dart';
+import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_primitives.dart';
 import '../../../shared/widgets/app_top_bar.dart';
 import '../../../shared/widgets/pressable.dart';
+import '../../../shared/widgets/toast.dart';
 import '../data/profile_api.dart';
 
 final _appVersionProvider = FutureProvider<String>((ref) async {
@@ -118,6 +122,13 @@ class MeScreen extends ConsumerWidget {
                         label: 'Notifications',
                         onTap: () => context.go('/home/notifications'),
                       ),
+                      if (Modules.performance) ...[
+                        const Divider(height: 1, color: AppColors.line2),
+                        _Row(
+                          label: 'Performance & OKRs',
+                          onTap: () => context.push('/me/performance'),
+                        ),
+                      ],
                       if (session != null && session.faceDetectionEnabled) ...[
                         const Divider(height: 1, color: AppColors.line2),
                         _Row(
@@ -142,10 +153,21 @@ class MeScreen extends ConsumerWidget {
                       ),
                       const Divider(height: 1, color: AppColors.line2),
                       _Row(
+                        label: 'Privacy Policy',
+                        onTap: () async {
+                          final opened = await openPrivacyPolicy();
+                          if (!opened && context.mounted) {
+                            ref
+                                .read(toastProvider.notifier)
+                                .show('Could not open Privacy Policy.');
+                          }
+                        },
+                      ),
+                      const Divider(height: 1, color: AppColors.line2),
+                      _Row(
                         label: 'Sign out',
                         valueColor: AppColors.danger,
-                        onTap: () =>
-                            ref.read(sessionProvider.notifier).signOut(),
+                        onTap: () => _confirmSignOut(context, ref),
                       ),
                     ],
                   ),
@@ -161,9 +183,9 @@ class MeScreen extends ConsumerWidget {
                       const EyebrowLabel('In this version'),
                       const SizedBox(height: AppSpace.x8),
                       Text(
-                        'Attendance, leave, payslips, requests and your team '
-                        'directory. Helpdesk is in eQOURSE Work on the web for '
-                        'now.',
+                        'Attendance, leave, payslips, requests, helpdesk '
+                        'tickets, performance (OKRs, feedback & 1-on-1s) and '
+                        'your team directory.',
                         style: AppText.body,
                       ),
                     ],
@@ -200,6 +222,72 @@ class MeScreen extends ConsumerWidget {
     'manager' => 'Manager',
     _ => 'Employee',
   };
+
+  Future<void> _confirmSignOut(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => Container(
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadii.hero),
+          ),
+        ),
+        padding: EdgeInsets.fromLTRB(
+          AppSpace.x20,
+          AppSpace.x14,
+          AppSpace.x20,
+          MediaQuery.paddingOf(sheetContext).bottom + AppSpace.x20,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.line,
+                    borderRadius: BorderRadius.circular(AppRadii.pill),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpace.x18),
+              Text(
+                'Sign out?',
+                style: AppText.appBarTitle.copyWith(fontSize: 19),
+              ),
+              const SizedBox(height: AppSpace.x8),
+              Text(
+                'You will need to sign in again to access attendance, leave '
+                'and payslips.',
+                style: AppText.body.copyWith(color: AppColors.ink2),
+              ),
+              const SizedBox(height: AppSpace.x20),
+              AppButton(
+                label: 'Sign out',
+                tone: AppButtonTone.danger,
+                onPressed: () => Navigator.of(sheetContext).pop(true),
+              ),
+              const SizedBox(height: AppSpace.x10),
+              AppButton(
+                label: 'Cancel',
+                tone: AppButtonTone.quiet,
+                onPressed: () => Navigator.of(sheetContext).pop(false),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (confirmed == true) {
+      await ref.read(sessionProvider.notifier).signOut();
+    }
+  }
 }
 
 class _SwitchRow extends StatelessWidget {

@@ -6,7 +6,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:horilla_mobile/features/leave/data/leave_models.dart';
+import 'package:eqourse_work/features/leave/data/leave_models.dart';
 
 LeaveApplication application({
   DateTime? start,
@@ -105,6 +105,20 @@ void main() {
 
       expect(json['start_date_breakdown'], 'first_half');
       expect(json['end_date_breakdown'], 'second_half');
+      expect(json.containsKey('pay_preference'), isFalse);
+    });
+
+    test('pay_preference is included when supplied', () {
+      final json = LeaveApplication(
+        leaveTypeId: 1,
+        startDate: DateTime(2026, 9, 21),
+        endDate: DateTime(2026, 9, 21),
+        startBreakdown: LeaveBreakdown.fullDay,
+        endBreakdown: LeaveBreakdown.fullDay,
+        reason: 'Trip',
+        payPreference: 'unpaid',
+      ).toJson(1);
+      expect(json['pay_preference'], 'unpaid');
     });
   });
 
@@ -126,9 +140,31 @@ void main() {
         'leave_type_id': {'id': 2, 'name': 'Casual'},
         'available_days': 6.5,
         'carryforward_days': 2.0,
+        'uses_shared_balance': true,
       });
       expect(balance!.totalDays, 8.5);
       expect(balance.type.name, 'Casual');
+      expect(balance.usesSharedBalance, isTrue);
+    });
+
+    test('a request parses reason, reject note, and pay_by_date split', () {
+      final req = LeaveRequestSummary.fromJson({
+        'id': 9,
+        'leave_type_id': {'id': 1, 'name': 'Casual Leave'},
+        'start_date': '2026-12-14',
+        'end_date': '2026-12-15',
+        'status': 'approved',
+        'requested_days': 2.0,
+        'description': 'Family trip',
+        'pay_preference': 'balance',
+        'pay_by_date': {
+          '2026-12-14': {'paid': 1.0, 'unpaid': 0.0, 'used': 1.0},
+          '2026-12-15': {'paid': 0.0, 'unpaid': 1.0, 'used': 0.0},
+        },
+      });
+      expect(req!.description, 'Family trip');
+      expect(req.payPreference, 'balance');
+      expect(req.paySplit, (1.0, 1.0));
     });
 
     test('numeric strings are accepted, as DRF sometimes sends them', () {

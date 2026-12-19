@@ -57,6 +57,31 @@ class NotificationsApi {
     }
   }
 
+  Future<Map<String, dynamic>> checkoutReview(int id) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/attendance/wfh-checkout-reviews/$id/',
+      );
+      return response.data ?? const {};
+    } on DioException catch (e) {
+      final failure = e.error;
+      throw failure is ApiFailure ? failure : const ApiUnknown();
+    }
+  }
+
+  Future<String> decideCheckout(int id, String decision) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/attendance/wfh-checkout-reviews/$id/',
+        data: {'decision': decision},
+      );
+      return response.data?['decision'] as String? ?? '';
+    } on DioException catch (e) {
+      final failure = e.error;
+      throw failure is ApiFailure ? failure : const ApiUnknown();
+    }
+  }
+
   Future<void> markAllRead() async {
     try {
       await _dio.post<dynamic>('/notifications/notifications/bulk-read/');
@@ -84,4 +109,66 @@ Future<void> markAllNotificationsRead(WidgetRef ref) async {
   await ref.read(notificationsApiProvider).markAllRead();
   ref.invalidate(notificationInboxProvider);
   ref.invalidate(homeProvider);
+}
+
+/// Maps a backend notification `redirect` path to a mobile GoRouter path,
+/// or null if the path is invalid or handled inline (e.g. WFH checkout review).
+String? resolveNotificationRoute(String? redirect) {
+  if (redirect == null || redirect.isEmpty) return null;
+  final uri = Uri.tryParse(redirect);
+  if (uri == null || uri.hasScheme || redirect.startsWith('//')) return null;
+
+  var path = uri.path;
+  if (path.isEmpty) return null;
+  if (!path.startsWith('/')) path = '/$path';
+
+  if (path == '/' || path == '/home' || path == '/home/') {
+    return '/home';
+  }
+  if (path.startsWith('/attendance/wfh-checkout-reviews')) {
+    return null;
+  }
+  if (path.startsWith('/attendance/short-breaks')) {
+    return '/requests/short-breaks';
+  }
+  if (path.startsWith('/attendance/flexible-wfh') ||
+      path.startsWith('/attendance/work-from-home')) {
+    return '/requests/flexible-wfh';
+  }
+  if (path.contains('shift-request') ||
+      path.contains('work-type-request') ||
+      path.contains('rotating-shift') ||
+      path.contains('rotating-work-type')) {
+    return '/requests/shift-request';
+  }
+  if (path.startsWith('/attendance/request-') ||
+      path.startsWith('/attendance/attendance-overtime-view') ||
+      path.startsWith('/attendance/')) {
+    return '/time';
+  }
+  if (path.startsWith('/leave/')) {
+    if (path.contains('allocation')) return '/time/leave/allocation';
+    if (path.contains('apply') || path.contains('request-creation')) {
+      return '/time/leave/apply';
+    }
+    if (path.contains('approve') || path.contains('approval')) {
+      return '/team/approvals';
+    }
+    return '/time/leave';
+  }
+  if (path.startsWith('/helpdesk/support') || path.startsWith('/helpdesk/')) {
+    return '/requests/helpdesk';
+  }
+  if (path.startsWith('/asset/')) {
+    return '/requests/asset';
+  }
+  if (path.startsWith('/payroll/')) {
+    if (path.contains('reimburse')) return '/requests/reimburse';
+    return '/requests/payslips';
+  }
+  if (path.startsWith('/employee/employee-profile') ||
+      path.startsWith('/employee/')) {
+    return '/me';
+  }
+  return null;
 }

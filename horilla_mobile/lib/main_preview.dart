@@ -113,6 +113,7 @@ final _sampleLeave = LeaveOverview(
       type: LeaveType(id: 1, name: 'Casual'),
       availableDays: 6.5,
       carryforwardDays: 2,
+      usesSharedBalance: true,
     ),
     LeaveBalance(
       id: 2,
@@ -135,6 +136,8 @@ final _sampleLeave = LeaveOverview(
       endDate: DateTime.now().add(const Duration(days: 11)),
       status: LeaveStatus.requested,
       requestedDays: 2,
+      description: 'Family wedding in Kochi',
+      payPreference: 'balance',
     ),
     LeaveRequestSummary(
       id: 2,
@@ -142,6 +145,10 @@ final _sampleLeave = LeaveOverview(
       startDate: DateTime.now().subtract(const Duration(days: 12)),
       status: LeaveStatus.approved,
       requestedDays: 1,
+      description: 'Fever and rest',
+      payByDate: const {
+        '2026-11-30': {'paid': 1.0, 'unpaid': 0.0, 'used': 1.0},
+      },
     ),
     LeaveRequestSummary(
       id: 3,
@@ -149,6 +156,7 @@ final _sampleLeave = LeaveOverview(
       startDate: DateTime.now().subtract(const Duration(days: 40)),
       status: LeaveStatus.rejected,
       requestedDays: 3,
+      rejectReason: 'Quarter-end release freeze',
     ),
   ],
   holidays: [
@@ -297,6 +305,7 @@ final List<Override> previewOverrides = [
   homeProvider.overrideWith((ref) async => _sampleHome),
   attendanceOverviewProvider.overrideWith((ref) async => _sampleAttendance),
   leaveOverviewProvider.overrideWith((ref) async => _sampleLeave),
+  leaveBalancesProvider.overrideWith((ref) async => _sampleLeave.balances),
   directoryProvider.overrideWith((ref) async => _sampleDirectory),
   notificationInboxProvider.overrideWith((ref) async => _sampleNotifications),
   requestInboxProvider.overrideWith((ref) async => _sampleRequests),
@@ -376,7 +385,6 @@ final _sampleApprovals = ApprovalInbox([
     employeeId: 5,
     name: 'Meera Iyer',
     ask: 'Correction for 22 Sep · 09:10–18:05',
-    canReject: false,
   ),
 ]);
 

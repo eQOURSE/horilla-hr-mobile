@@ -6,12 +6,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/tokens.dart';
 import 'pressable.dart';
 
+/// Semantic tone of a toast badge.
+enum ToastTone { success, error, info }
+
 /// One transient confirmation, with an optional Undo.
 class ToastMessage {
-  const ToastMessage(this.text, {this.onUndo});
+  const ToastMessage(this.text, {this.onUndo, this.tone = ToastTone.success});
 
   final String text;
   final VoidCallback? onUndo;
+  final ToastTone tone;
 }
 
 /// App-wide toast state. One at a time: a new toast replaces the old one,
@@ -26,9 +30,13 @@ class ToastController extends Notifier<ToastMessage?> {
     return null;
   }
 
-  void show(String text, {VoidCallback? onUndo}) {
+  void show(
+    String text, {
+    VoidCallback? onUndo,
+    ToastTone tone = ToastTone.success,
+  }) {
     _timer?.cancel();
-    state = ToastMessage(text, onUndo: onUndo);
+    state = ToastMessage(text, onUndo: onUndo, tone: tone);
     _timer = Timer(visibleFor, dismiss);
   }
 
@@ -118,15 +126,7 @@ class _ToastPill extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Container(
-                width: 24,
-                height: 24,
-                decoration: const BoxDecoration(
-                  color: AppColors.success,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.check, size: 15, color: Colors.white),
-              ),
+              _ToneBadge(tone: message.tone),
               const SizedBox(width: AppSpace.x12),
               Expanded(
                 child: Text(
@@ -168,6 +168,27 @@ class _ToastPill extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ToneBadge extends StatelessWidget {
+  const _ToneBadge({required this.tone});
+
+  final ToastTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final (color, icon) = switch (tone) {
+      ToastTone.success => (AppColors.success, Icons.check),
+      ToastTone.error => (AppColors.danger, Icons.close),
+      ToastTone.info => (AppColors.brandStrong, Icons.info_outline),
+    };
+    return Container(
+      width: 24,
+      height: 24,
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      child: Icon(icon, size: 15, color: Colors.white),
     );
   }
 }

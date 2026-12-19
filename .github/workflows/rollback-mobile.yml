@@ -1,0 +1,130 @@
+# Roll back Mobile by checking out any backup Git tag, incrementing versionCode
+# above all existing Play Store bundles, signing, and re-publishing to Play.
+name: Rollback Mobile Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      git_tag:
+        description: "Verified employee release tag (e.g. mobile-prod-v2.0.1+31)"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eqourse-work-play-internal
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    if: github.ref == 'refs/heads/production' && vars.MOBILE_INTERNAL_RELEASE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: write
+
+    defaults:
+      run:
+        working-directory: horilla_mobile
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Checkout the verified release
+        env:
+          RELEASE_TAG: ${{ inputs.git_tag }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^mobile-prod-v[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+$ ]]
+          SHA=$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")
+          git merge-base --is-ancestor "$SHA" "$GITHUB_SHA"
+          git checkout --detach "$SHA"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.9
+          channel: stable
+          cache: true
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          flutter pub get
+          python -m pip install --upgrade pip
+          python -m pip install google-api-python-client google-auth-httplib2 httplib2
+
+      - name: Decode Play key and Android release keystore
+        id: secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PLAY_KEY_JSON: ${{ secrets.PLAY_PUBLISHER_JSON }}
+        run: |
+          set -euo pipefail
+          : "${KEYSTORE_B64:?Missing release keystore}" "${PLAY_KEY_JSON:?Missing Play credentials}"
+          KEYSTORE_PATH="$RUNNER_TEMP/eqourse-work-release.jks"
+          PLAY_PATH="$RUNNER_TEMP/play-publisher.json"
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE_PATH"
+          printf '%s' "$PLAY_KEY_JSON" > "$PLAY_PATH"
+          chmod 600 "$KEYSTORE_PATH" "$PLAY_PATH"
+          echo "keystore_path=$KEYSTORE_PATH" >> "$GITHUB_OUTPUT"
+          echo "play_key_path=$PLAY_PATH" >> "$GITHUB_OUTPUT"
+
+      - name: Resolve next higher versionCode required by Play
+        id: ver
+        env:
+          PLAY_PUBLISHER_JSON_FILE: ${{ steps.secrets.outputs.play_key_path }}
+        run: |
+          set -euo pipefail
+          BUILD_NAME=$(python -c 'from pathlib import Path; import re; print(re.search(r"(?m)^version:\s*([0-9]+\.[0-9]+\.[0-9]+)\+", Path("pubspec.yaml").read_text()).group(1))')
+          NEXT_CODE=$(python tool/play_publish.py --next-version-code)
+          echo "build_name=$BUILD_NAME" >> "$GITHUB_OUTPUT"
+          echo "build_number=$NEXT_CODE" >> "$GITHUB_OUTPUT"
+          echo "full_version=${BUILD_NAME}+${NEXT_CODE}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and verify signed rollback bundle
+        env:
+          EQOURSE_RELEASE_STORE_FILE: ${{ steps.secrets.outputs.keystore_path }}
+          EQOURSE_RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          EQOURSE_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          EQOURSE_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          GOOGLE_ID: ${{ vars.GOOGLE_SERVER_CLIENT_ID || '42440863049-ibaf9e15fr9dpea7eki51810afb5btld.apps.googleusercontent.com' }}
+        run: |
+          set -euo pipefail
+          flutter build appbundle --release \
+            --build-name="${{ steps.ver.outputs.build_name }}" \
+            --build-number="${{ steps.ver.outputs.build_number }}" \
+            --dart-define="GOOGLE_SERVER_CLIENT_ID=$GOOGLE_ID"
+          jarsigner -verify build/app/outputs/bundle/release/app-release.aab
+
+      - name: Publish rollback bundle to Play Console
+        env:
+          PLAY_PUBLISHER_JSON_FILE: ${{ steps.secrets.outputs.play_key_path }}
+          RELEASE_TAG: ${{ inputs.git_tag }}
+        run: |
+          python tool/play_publish.py \
+            --track internal \
+            --status completed \
+            --notes "Rollback to $RELEASE_TAG (build ${{ steps.ver.outputs.full_version }})"
+
+      - name: Tag rollback release
+        env:
+          RELEASE_TAG: ${{ inputs.git_tag }}
+        run: |
+          set -euo pipefail
+          TAG="mobile-rollback-v${{ steps.ver.outputs.full_version }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" HEAD -m "Restored $RELEASE_TAG on Play Internal Testing"
+          git push origin "refs/tags/$TAG"

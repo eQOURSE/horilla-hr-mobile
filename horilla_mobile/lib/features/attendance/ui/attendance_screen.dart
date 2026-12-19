@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -8,6 +9,7 @@ import '../../../core/theme/tokens.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_primitives.dart';
 import '../../../shared/widgets/app_top_bar.dart';
+import '../../../shared/widgets/empty_state_illustration.dart';
 import '../../../shared/widgets/error_state_card.dart';
 import '../../../shared/widgets/pressable.dart';
 import '../data/attendance_api.dart';
@@ -26,14 +28,29 @@ class AttendanceScreen extends ConsumerWidget {
         children: [
           AppTopBar(
             title: 'My attendance',
-            trailing: _MonthPicker(overview: overview.value),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TopBarAction(
+                  label: 'Leave',
+                  onTap: () => context.push('/time/leave'),
+                ),
+                const SizedBox(width: AppSpace.x8),
+                _MonthPicker(overview: overview.value),
+              ],
+            ),
           ),
           Expanded(
             child: RefreshIndicator(
               color: AppColors.brandStrong,
               onRefresh: () async =>
                   ref.refresh(attendanceOverviewProvider.future),
-              child: _body(ref, overview),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeOutCubic,
+                child: _body(ref, overview),
+              ),
             ),
           ),
         ],
@@ -46,21 +63,27 @@ class AttendanceScreen extends ConsumerWidget {
   /// branch would show a skeleton that never resolves.
   Widget _body(WidgetRef ref, AsyncValue<AttendanceOverview> overview) {
     final data = overview.value;
-    if (data != null) return _AttendanceBody(data: data);
+    if (data != null) {
+      return _AttendanceBody(
+        key: ValueKey('data-${data.month.year}-${data.month.month}'),
+        data: data,
+      );
+    }
 
     final error = overview.error;
     if (error != null) {
       return ErrorStateCard(
+        key: const ValueKey('error'),
         failure: error is ApiFailure ? error : const ApiUnknown(),
         onRetry: () => ref.invalidate(attendanceOverviewProvider),
       );
     }
-    return const _AttendanceSkeleton();
+    return const _AttendanceSkeleton(key: ValueKey('skeleton'));
   }
 }
 
 class _AttendanceBody extends StatelessWidget {
-  const _AttendanceBody({required this.data});
+  const _AttendanceBody({super.key, required this.data});
 
   final AttendanceOverview data;
 
@@ -72,6 +95,7 @@ class _AttendanceBody extends StatelessWidget {
         data.month.year == now.year && data.month.month == now.month;
 
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
         AppSpace.screen,
         AppSpace.x6,
@@ -85,15 +109,48 @@ class _AttendanceBody extends StatelessWidget {
           _WeekChart(days: data.days.results),
         ],
         const SizedBox(height: AppSpace.x18),
-        // No "Request correction" action in the header: a correction needs a
-        // day, so it is raised by tapping that day's row rather than from a
-        // header that would have to ask which one.
-        Text(
-          'Activity log',
-          style: AppText.cardTitle.copyWith(
-            fontSize: 13.5,
-            color: AppColors.ink2,
-          ),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppSpace.x8,
+          runSpacing: AppSpace.x4,
+          children: [
+            Text(
+              'Activity log',
+              style: AppText.cardTitle.copyWith(
+                fontSize: 13.5,
+                color: AppColors.ink2,
+              ),
+            ),
+            GestureDetector(
+              onTap: () => context.push('/time/missed-punch'),
+              behavior: HitTestBehavior.opaque,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppSpace.x4,
+                  horizontal: AppSpace.x4,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.edit_calendar_outlined,
+                      size: 15,
+                      color: AppColors.brandStrong,
+                    ),
+                    const SizedBox(width: AppSpace.x4),
+                    Text(
+                      'Missed punch',
+                      style: AppText.meta.copyWith(
+                        color: AppColors.brandStrong,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: AppSpace.x10),
         if (days.isEmpty)
@@ -113,7 +170,8 @@ class _AttendanceBody extends StatelessWidget {
         if (days.isNotEmpty) ...[
           const SizedBox(height: AppSpace.x10),
           Text(
-            'Tap a day to request a correction.',
+            'Tap a day to request a correction, or use Missed punch for a '
+            'missing day.',
             style: AppText.meta.copyWith(color: AppColors.ink4),
           ),
         ],
@@ -179,7 +237,10 @@ class _MonthPicker extends ConsumerWidget {
                 }
               },
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: kMinHitTarget),
+          constraints: const BoxConstraints(
+            minHeight: kMinHitTarget,
+            minWidth: kMinHitTarget,
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -264,15 +325,7 @@ class _HourAccountCard extends StatelessWidget {
           ],
           if (progress != null) ...[
             const SizedBox(height: AppSpace.x14),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: 8,
-                backgroundColor: AppColors.bg2,
-                valueColor: const AlwaysStoppedAnimation(AppColors.brandStrong),
-              ),
-            ),
+            _AnimatedGoalBar(progress: progress),
           ],
           const SizedBox(height: AppSpace.x16),
           Row(
@@ -436,7 +489,10 @@ class _WeekChartState extends State<_WeekChart> {
                       excludeSemantics: true,
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onTap: () => setState(() => _selected = i),
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _selected = i);
+                        },
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
@@ -600,19 +656,83 @@ class _ActivityRow extends StatelessWidget {
   }
 }
 
+class _AnimatedGoalBar extends StatelessWidget {
+  const _AnimatedGoalBar({required this.progress});
+
+  final double progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final clamped = progress.clamp(0.0, 1.0);
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: clamped),
+      duration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 500),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, _) {
+        return SizedBox(
+          height: 12,
+          child: Stack(
+            alignment: Alignment.centerLeft,
+            children: [
+              Container(
+                height: 8,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: AppColors.bg2,
+                  borderRadius: BorderRadius.circular(AppRadii.pill),
+                ),
+              ),
+              if (value > 0)
+                FractionallySizedBox(
+                  widthFactor: value,
+                  child: Container(
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: AppColors.brandStrong,
+                      borderRadius: BorderRadius.circular(AppRadii.pill),
+                    ),
+                  ),
+                ),
+              Positioned(
+                right: 0,
+                top: 0,
+                bottom: 0,
+                child: Container(
+                  width: 2,
+                  decoration: BoxDecoration(
+                    color: AppColors.ink3.withValues(alpha: 0.45),
+                    borderRadius: BorderRadius.circular(1),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _EmptyActivity extends StatelessWidget {
   const _EmptyActivity();
 
   @override
   Widget build(BuildContext context) {
     return AppCard(
+      padding: const EdgeInsets.all(AppSpace.x20),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          const EmptyStateIllustration(kind: EmptyStateKind.emptyActivity),
+          const SizedBox(height: AppSpace.x12),
           const EyebrowLabel('Nothing yet'),
-          const SizedBox(height: AppSpace.x8),
+          const SizedBox(height: AppSpace.x6),
           Text(
             'Your attendance will appear here once you check in.',
+            textAlign: TextAlign.center,
             style: AppText.body,
           ),
         ],
@@ -622,11 +742,12 @@ class _EmptyActivity extends StatelessWidget {
 }
 
 class _AttendanceSkeleton extends StatelessWidget {
-  const _AttendanceSkeleton();
+  const _AttendanceSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) {
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
         AppSpace.screen,
         AppSpace.x6,

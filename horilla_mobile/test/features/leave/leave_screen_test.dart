@@ -3,18 +3,20 @@ library;
 
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:horilla_mobile/core/api/api_failure.dart';
-import 'package:horilla_mobile/core/theme/app_theme.dart';
-import 'package:horilla_mobile/features/leave/data/leave_api.dart';
-import 'package:horilla_mobile/features/leave/data/leave_models.dart';
-import 'package:horilla_mobile/features/leave/ui/leave_screen.dart';
-import 'package:horilla_mobile/l10n/app_localizations.dart';
-import 'package:horilla_mobile/shared/widgets/app_card.dart';
+import 'package:eqourse_work/core/api/api_failure.dart';
+import 'package:eqourse_work/core/theme/app_theme.dart';
+import 'package:eqourse_work/features/leave/data/leave_api.dart';
+import 'package:eqourse_work/features/leave/data/leave_models.dart';
+import 'package:eqourse_work/features/leave/ui/leave_screen.dart';
+import 'package:eqourse_work/l10n/app_localizations.dart';
+import 'package:eqourse_work/shared/widgets/app_card.dart';
+import 'package:eqourse_work/shared/widgets/toast.dart';
 
 LeaveOverview sample({
   List<LeaveBalance>? balances,
@@ -61,9 +63,27 @@ LeaveOverview sample({
       [Holiday(id: 1, name: 'Onam', startDate: DateTime(2026, 9, 24))],
 );
 
+class _FakeLeaveApi extends LeaveApi {
+  _FakeLeaveApi() : super(Dio());
+
+  final withdrawn = <int>[];
+  final cancelled = <(int, String)>[];
+
+  @override
+  Future<void> withdraw(int requestId) async {
+    withdrawn.add(requestId);
+  }
+
+  @override
+  Future<void> requestCancellation(int requestId, {String reason = ''}) async {
+    cancelled.add((requestId, reason));
+  }
+}
+
 Future<void> pumpLeave(
   WidgetTester tester, {
   required Future<LeaveOverview> Function() load,
+  LeaveApi? api,
 }) async {
   tester.view.physicalSize = const Size(402 * 3, 874 * 3);
   tester.view.devicePixelRatio = 3.0;
@@ -79,7 +99,10 @@ Future<void> pumpLeave(
 
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [leaveOverviewProvider.overrideWith((ref) => load())],
+      overrides: [
+        leaveOverviewProvider.overrideWith((ref) => load()),
+        if (api != null) leaveApiProvider.overrideWithValue(api),
+      ],
       child: MaterialApp.router(
         theme: buildAppTheme(),
         localizationsDelegates: const [
@@ -90,6 +113,7 @@ Future<void> pumpLeave(
         ],
         supportedLocales: AppL10n.supportedLocales,
         routerConfig: router,
+        builder: (_, child) => ToastHost(child: child!),
       ),
     ),
   );
@@ -176,4 +200,41 @@ void main() {
     expect(find.text('COULD NOT LOAD'), findsOneWidget);
     expect(find.text('Tap to try again'), findsOneWidget);
   });
+
+  testWidgets('tapping a pending leave opens detail sheet and withdraws', (
+    tester,
+  ) async {
+    final api = _FakeLeaveApi();
+    await pumpLeave(tester, load: () async => sample(), api: api);
+
+    await tester.tap(find.text('2 Oct – 3 Oct · 2 days'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Withdraw request'), findsOneWidget);
+    await tester.tap(find.text('Withdraw request'));
+    await tester.pumpAndSettle();
+
+    expect(api.withdrawn, [1]);
+  });
+
+  testWidgets(
+    'tapping an approved leave can request cancellation with reason',
+    (tester) async {
+      final api = _FakeLeaveApi();
+      await pumpLeave(tester, load: () async => sample(), api: api);
+
+      await tester.tap(find.text('10 Sep · 1 day'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Request cancellation'), findsOneWidget);
+      await tester.tap(find.text('Request cancellation'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'Travel postponed');
+      await tester.tap(find.text('Send request'));
+      await tester.pumpAndSettle();
+
+      expect(api.cancelled, [(2, 'Travel postponed')]);
+    },
+  );
 }

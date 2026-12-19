@@ -7,7 +7,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:horilla_mobile/features/approvals/data/approval_models.dart';
+import 'package:eqourse_work/features/approvals/data/approval_models.dart';
 
 const self = 1;
 
@@ -114,8 +114,8 @@ void main() {
     });
   });
 
-  group('attendance corrections', () {
-    test('are approve-only -- the server has no safe reject', () {
+  group('attendance corrections and missed punches', () {
+    test('corrections allow approve and reject', () {
       final item = ApprovalItem.fromAttendanceRequest({
         'id': 3236,
         'employee_first_name': 'Angel',
@@ -125,8 +125,23 @@ void main() {
         'attendance_clock_out': '18:51:00',
         'employee_id': 119,
       }, selfId: self)!;
-      expect(item.canReject, isFalse);
+      expect(item.canReject, isTrue);
       expect(item.ask, 'Correction for 23 Sep · 08:51–18:51');
+    });
+
+    test('missed punches are labelled distinctly and support reject', () {
+      final item = ApprovalItem.fromAttendanceRequest({
+        'id': 3237,
+        'employee_first_name': 'Angel',
+        'employee_last_name': 'Sanor',
+        'attendance_date': '2026-09-24',
+        'attendance_clock_in': '09:15:00',
+        'attendance_clock_out': '18:30:00',
+        'request_type': 'create_request',
+        'employee_id': 119,
+      }, selfId: self)!;
+      expect(item.canReject, isTrue);
+      expect(item.ask, 'Missed punch for 24 Sep · 09:15–18:30');
     });
   });
 
