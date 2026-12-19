@@ -68,6 +68,12 @@ class Capabilities {
 
   bool get isManager => role == 'manager' || role == 'hrexec';
   bool get isHrExec => role == 'hrexec';
+  bool get canReviewApprovals =>
+      isManager ||
+      can('approve_leave') ||
+      can('approve_attendance') ||
+      can('approve_shift_request') ||
+      can('edit_employee');
 
   static Capabilities fromJson(Map<String, dynamic>? json) {
     if (json == null) return empty;

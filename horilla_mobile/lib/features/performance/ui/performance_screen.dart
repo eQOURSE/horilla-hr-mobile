@@ -14,10 +14,11 @@ import '../../../shared/widgets/error_state_card.dart';
 import '../../../shared/widgets/pressable.dart';
 import '../data/performance_api.dart';
 import '../data/performance_models.dart';
+import 'daily_work_panel.dart';
 import 'feedback_detail_sheet.dart';
 import 'objective_detail_sheet.dart';
 
-enum PerformanceTab { objectives, feedback, meetings }
+enum PerformanceTab { dailyWork, objectives, feedback, meetings }
 
 class PerformanceScreen extends ConsumerStatefulWidget {
   const PerformanceScreen({super.key});
@@ -27,7 +28,20 @@ class PerformanceScreen extends ConsumerStatefulWidget {
 }
 
 class _PerformanceScreenState extends ConsumerState<PerformanceScreen> {
-  PerformanceTab _tab = PerformanceTab.objectives;
+  PerformanceTab? _selectedTab;
+
+  PerformanceTab _effectiveTab(PerformanceOverview data) {
+    if (_selectedTab != null) {
+      if (_selectedTab == PerformanceTab.dailyWork && data.dailyWork == null) {
+        return PerformanceTab.objectives;
+      }
+      return _selectedTab!;
+    }
+    if (data.dailyWork != null && data.activeObjectives.isEmpty) {
+      return PerformanceTab.dailyWork;
+    }
+    return PerformanceTab.objectives;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -68,6 +82,8 @@ class _PerformanceScreenState extends ConsumerState<PerformanceScreen> {
       return const _PerformanceSkeleton();
     }
 
+    final activeTab = _effectiveTab(data);
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         AppSpace.screen,
@@ -79,16 +95,18 @@ class _PerformanceScreenState extends ConsumerState<PerformanceScreen> {
         _OverviewHeroCard(overview: data, reduceMotion: reduceMotion),
         const SizedBox(height: AppSpace.x14),
         _TabBar(
-          selected: _tab,
+          selected: activeTab,
+          hasDailyWork: data.dailyWork != null,
           counts: (
+            dailyTasks: data.dailyWork?.totalTasks ?? 0,
             objectives: data.activeObjectives.length,
             feedback: data.activeFeedbacks.length,
             meetings: data.meetings.length,
           ),
           onSelected: (next) {
-            if (next == _tab) return;
+            if (next == activeTab) return;
             HapticFeedback.selectionClick();
-            setState(() => _tab = next);
+            setState(() => _selectedTab = next);
           },
         ),
         const SizedBox(height: AppSpace.x14),
@@ -98,7 +116,11 @@ class _PerformanceScreenState extends ConsumerState<PerformanceScreen> {
               : const Duration(milliseconds: 220),
           switchInCurve: Curves.easeOutCubic,
           switchOutCurve: Curves.easeInCubic,
-          child: switch (_tab) {
+          child: switch (activeTab) {
+            PerformanceTab.dailyWork => DailyWorkPanel(
+              key: const ValueKey('tab-daily-work'),
+              data: data.dailyWork!,
+            ),
             PerformanceTab.objectives => _ObjectivesList(
               key: const ValueKey('tab-objectives'),
               objectives: data.activeObjectives,
@@ -129,7 +151,13 @@ class _OverviewHeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final progress = overview.averageProgress;
+    final dw = overview.dailyWork;
+    final useDailyHero = dw != null && overview.activeObjectives.isEmpty;
+    final progress = useDailyHero
+        ? (dw.totalTasks == 0
+              ? 0
+              : ((dw.completedTasks / dw.totalTasks) * 100).round())
+        : overview.averageProgress;
     final target = (progress / 100.0).clamp(0.0, 1.0);
 
     return AppCard(
@@ -180,12 +208,18 @@ class _OverviewHeroCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const EyebrowLabel('Overall OKR progress'),
+                EyebrowLabel(
+                  useDailyHero ? 'Daily work progress' : 'Overall OKR progress',
+                ),
                 const SizedBox(height: AppSpace.x4),
                 Text(
-                  overview.activeObjectives.isEmpty
-                      ? 'No active objectives yet'
-                      : '${overview.onTrackCount} of ${overview.activeObjectives.length} on track',
+                  useDailyHero
+                      ? (dw.totalTasks == 0
+                            ? 'No tasks logged for ${dw.day}'
+                            : '${dw.completedTasks} of ${dw.totalTasks} tasks complete')
+                      : (overview.activeObjectives.isEmpty
+                            ? 'No active objectives yet'
+                            : '${overview.onTrackCount} of ${overview.activeObjectives.length} on track'),
                   style: AppText.cardTitle.copyWith(fontSize: 16),
                 ),
                 const SizedBox(height: AppSpace.x10),
@@ -227,12 +261,14 @@ class _MiniStatPill extends StatelessWidget {
 class _TabBar extends StatelessWidget {
   const _TabBar({
     required this.selected,
+    required this.hasDailyWork,
     required this.counts,
     required this.onSelected,
   });
 
   final PerformanceTab selected;
-  final ({int objectives, int feedback, int meetings}) counts;
+  final bool hasDailyWork;
+  final ({int dailyTasks, int objectives, int feedback, int meetings}) counts;
   final ValueChanged<PerformanceTab> onSelected;
 
   @override
@@ -241,6 +277,12 @@ class _TabBar extends StatelessWidget {
       spacing: AppSpace.x8,
       runSpacing: AppSpace.x8,
       children: [
+        if (hasDailyWork)
+          AppFilterChip(
+            label: 'Daily Work (${counts.dailyTasks})',
+            selected: selected == PerformanceTab.dailyWork,
+            onTap: () => onSelected(PerformanceTab.dailyWork),
+          ),
         AppFilterChip(
           label: 'OKRs (${counts.objectives})',
           selected: selected == PerformanceTab.objectives,

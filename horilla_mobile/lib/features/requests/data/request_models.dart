@@ -11,9 +11,16 @@
 /// to render and one place to look when a status reads wrong.
 library;
 
+import 'package:intl/intl.dart';
+
+import '../../approvals/data/approval_models.dart';
+
 enum RequestKind {
   shift('Shift change'),
   workType('Work type'),
+  shortBreak('Short break'),
+  flexibleWfh('Flexible WFH'),
+  officeWfh('Office WFH'),
   asset('Asset'),
   reimbursement('Reimbursement'),
   attendance('Attendance fix');
@@ -114,6 +121,64 @@ class WorkRequest {
     );
   }
 
+  static WorkRequest? fromShortBreak(Object? value) =>
+      _fromTimedWindow(value, RequestKind.shortBreak);
+
+  static WorkRequest? fromFlexibleWfh(Object? value) =>
+      _fromTimedWindow(value, RequestKind.flexibleWfh);
+
+  static WorkRequest? _fromTimedWindow(Object? value, RequestKind kind) {
+    if (value is! Map<String, dynamic>) return null;
+    final start = _date(value['starts_at'])?.toLocal();
+    final end = _date(value['ends_at'])?.toLocal();
+    final reason = value['reason']?.toString().trim();
+    final fmt = DateFormat('d MMM, h:mm a');
+    final endFmt = DateFormat('h:mm a');
+    final title = (start != null && end != null)
+        ? (start.year == end.year &&
+                  start.month == end.month &&
+                  start.day == end.day
+              ? '${fmt.format(start)}–${endFmt.format(end)}'
+              : '${fmt.format(start)} – ${fmt.format(end)}')
+        : kind.label;
+    return WorkRequest(
+      id: value['id'] is int ? value['id'] as int : 0,
+      kind: kind,
+      title: title,
+      state: _fromStatusString(value['status']),
+      date: start,
+      detail: reason != null && reason.isNotEmpty ? reason : null,
+    );
+  }
+
+  static WorkRequest? fromOfficeWfh(Object? value) {
+    if (value is! Map<String, dynamic>) return null;
+    final start = _date(value['requested_date']);
+    final end = _date(value['requested_till']);
+    final fmt = DateFormat('d MMM');
+    final title = start != null
+        ? (end == null ||
+                  (start.year == end.year &&
+                      start.month == end.month &&
+                      start.day == end.day)
+              ? fmt.format(start)
+              : '${fmt.format(start)} – ${fmt.format(end)}')
+        : RequestKind.officeWfh.label;
+    final desc = value['description']?.toString().trim();
+    return WorkRequest(
+      id: value['id'] is int ? value['id'] as int : 0,
+      kind: RequestKind.officeWfh,
+      title: title,
+      state: value['canceled'] == true
+          ? RequestState.rejected
+          : value['approved'] == true
+          ? RequestState.approved
+          : RequestState.pending,
+      date: start,
+      detail: desc != null && desc.isNotEmpty ? desc : null,
+    );
+  }
+
   static RequestState _fromStatusString(Object? value) {
     final text = value is String ? value.toLowerCase() : '';
     return switch (text) {
@@ -130,9 +195,10 @@ class WorkRequest {
 
 /// Everything the Requests tab shows, already merged and ordered.
 class RequestInbox {
-  const RequestInbox({required this.requests});
+  const RequestInbox({required this.requests, this.pendingReviews = const []});
 
   final List<WorkRequest> requests;
+  final List<ApprovalItem> pendingReviews;
 
   static const empty = RequestInbox(requests: []);
 

@@ -38,7 +38,7 @@ class ApprovalsController extends AsyncNotifier<ApprovalInbox> {
   @override
   Future<ApprovalInbox> build() async {
     final session = ref.watch(sessionProvider);
-    if (session == null || !session.capabilities.isManager) {
+    if (session == null || !session.capabilities.canReviewApprovals) {
       _fetched = const [];
       return ApprovalInbox.empty;
     }
