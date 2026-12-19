@@ -68,6 +68,7 @@ final List<(String name, String path, Object? extra)> _shots = [
   ('performance-kr-detail', '/me/performance', null),
   ('performance-feedback', '/me/performance', null),
   ('performance-meetings', '/me/performance', null),
+  ('payslip-detail', '/requests/payslips/42', null),
 ];
 
 class _PreviewLocationService implements LocationService {
@@ -667,6 +668,114 @@ ApiClient _buildPreviewApiClient() {
                     'show_response': true,
                   },
                 ],
+              },
+            ),
+          );
+          return;
+        }
+        if (options.path == '/payroll/payslip/') {
+          handler.resolve(
+            Response<Map<String, dynamic>>(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'results': [
+                  {
+                    'id': 42,
+                    'start_date': '2026-12-01',
+                    'end_date': '2026-12-31',
+                    'net_pay': 86420,
+                    'gross_pay': 95000,
+                    'deduction': 8580,
+                    'status': 'Confirmed',
+                    'bank_account_check_number': 'XXXX4821',
+                    'pay_head_data': {'paid_days': 21, 'unpaid_days': 0},
+                  },
+                ],
+              },
+            ),
+          );
+          return;
+        }
+        if (options.path == '/payroll/payslip/42') {
+          handler.resolve(
+            Response<Map<String, dynamic>>(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'id': 42,
+                'start_date': '2026-12-01',
+                'end_date': '2026-12-31',
+                'net_pay': 86420,
+                'gross_pay': 95000,
+                'deduction': 8580,
+                'status': 'Confirmed',
+                'bank_account_check_number': 'XXXX4821',
+                'pay_head_data': {
+                  'paid_days': 21,
+                  'unpaid_days': 0,
+                  'allowances': [
+                    {'title': 'Basic Pay', 'amount': 65000},
+                    {'title': 'HRA', 'amount': 30000},
+                  ],
+                  'deductions': [
+                    {'title': 'TDS', 'amount': 8580},
+                  ],
+                },
+              },
+            ),
+          );
+          return;
+        }
+        if (options.path == '/payroll/payslip/') {
+          handler.resolve(
+            Response<Map<String, dynamic>>(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'results': [
+                  {
+                    'id': 42,
+                    'start_date': '2026-12-01',
+                    'end_date': '2026-12-31',
+                    'net_pay': 86420,
+                    'gross_pay': 95000,
+                    'deduction': 8580,
+                    'status': 'Confirmed',
+                    'bank_account_check_number': 'XXXX4821',
+                    'pay_head_data': {'paid_days': 21, 'unpaid_days': 0},
+                  },
+                ],
+              },
+            ),
+          );
+          return;
+        }
+        if (options.path == '/payroll/payslip/42') {
+          handler.resolve(
+            Response<Map<String, dynamic>>(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'id': 42,
+                'start_date': '2026-12-01',
+                'end_date': '2026-12-31',
+                'net_pay': 86420,
+                'gross_pay': 95000,
+                'deduction': 8580,
+                'status': 'Confirmed',
+                'bank_account_check_number': 'XXXX4821',
+                'pay_head_data': {
+                  'paid_days': 21,
+                  'unpaid_days': 0,
+                  'allowances': [
+                    {'title': 'Basic Pay', 'amount': 65000},
+                    {'title': 'HRA', 'amount': 30000},
+                  ],
+                  'deductions': [
+                    {'title': 'TDS', 'amount': 8580},
+                  ],
+                },
               },
             ),
           );
