@@ -192,7 +192,17 @@ String? resolveNotificationRoute(String? redirect) {
     }
     return '/time/leave';
   }
-  if (path.startsWith('/helpdesk/support') || path.startsWith('/helpdesk/')) {
+  if (path.startsWith('/helpdesk/support')) {
+    final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+    if (segments.length >= 3) {
+      final ticketId = int.tryParse(segments[2]);
+      if (ticketId != null && ticketId > 0) {
+        return '/requests/helpdesk/$ticketId';
+      }
+    }
+    return '/requests/helpdesk';
+  }
+  if (path.startsWith('/helpdesk/')) {
     return '/requests/helpdesk';
   }
   if (path.startsWith('/asset/')) {

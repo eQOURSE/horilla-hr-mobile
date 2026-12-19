@@ -272,8 +272,12 @@ void main() {
           '/requests/shift-request',
         );
         expect(
-          resolveNotificationRoute('/helpdesk/support/42/'),
+          resolveNotificationRoute('/helpdesk/support/'),
           '/requests/helpdesk',
+        );
+        expect(
+          resolveNotificationRoute('/helpdesk/support/42/'),
+          '/requests/helpdesk/42',
         );
         expect(
           resolveNotificationRoute('/asset/asset-request-allocation-view/'),
