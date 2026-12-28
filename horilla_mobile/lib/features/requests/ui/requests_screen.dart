@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/api/api_failure.dart';
 import '../../../core/theme/tokens.dart';
+import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_filter_chip.dart';
 import '../../../shared/widgets/app_primitives.dart';
@@ -12,6 +13,11 @@ import '../../../shared/widgets/app_top_bar.dart';
 import '../../../shared/widgets/empty_state_illustration.dart';
 import '../../../shared/widgets/error_state_card.dart';
 import '../../../shared/widgets/pressable.dart';
+import '../../../shared/widgets/toast.dart';
+import '../../approvals/data/approval_models.dart';
+import '../../approvals/data/approvals_api.dart';
+import '../../approvals/data/approvals_controller.dart';
+import '../../home/data/home_api.dart';
 import '../data/request_models.dart';
 import '../data/requests_api.dart';
 
@@ -26,11 +32,37 @@ class RequestsScreen extends ConsumerStatefulWidget {
 
 class _RequestsScreenState extends ConsumerState<RequestsScreen> {
   _Filter _filter = _Filter.all;
+  final Set<String> _busyKeys = <String>{};
+
+  Future<void> _decideInline(ApprovalItem item, {required bool approve}) async {
+    if (_busyKeys.contains(item.key)) return;
+    setState(() => _busyKeys.add(item.key));
+    try {
+      await ref.read(approvalsApiProvider).decide(item, approve: approve);
+      if (!mounted) return;
+      ref.invalidate(requestInboxProvider);
+      ref.invalidate(approvalsProvider);
+      ref.invalidate(homeProvider);
+      ref
+          .read(toastProvider.notifier)
+          .show(
+            '${approve ? 'Approved' : 'Rejected'} · ${item.name} (${item.kind.label.toLowerCase()})',
+            tone: ToastTone.success,
+          );
+    } on ApiFailure catch (e) {
+      if (!mounted) return;
+      ref.read(toastProvider.notifier).show(e.message, tone: ToastTone.error);
+    } finally {
+      if (mounted) setState(() => _busyKeys.remove(item.key));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final inbox = ref.watch(requestInboxProvider);
+    final approvals = ref.watch(approvalsProvider);
     ref.watch(canRequestFlexibleWfhProvider);
+    ref.watch(canRequestOfficeWfhProvider);
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -55,13 +87,15 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
               color: AppColors.brandStrong,
               onRefresh: () => Future.wait([
                 ref.refresh(canRequestFlexibleWfhProvider.future),
+                ref.refresh(canRequestOfficeWfhProvider.future),
                 ref.refresh(requestInboxProvider.future),
+                ref.refresh(approvalsProvider.future),
               ]),
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 220),
                 switchInCurve: Curves.easeOutCubic,
                 switchOutCurve: Curves.easeOutCubic,
-                child: _body(inbox),
+                child: _body(inbox, approvals.value),
               ),
             ),
           ),
@@ -70,7 +104,7 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
     );
   }
 
-  Widget _body(AsyncValue<RequestInbox> inbox) {
+  Widget _body(AsyncValue<RequestInbox> inbox, ApprovalInbox? approvals) {
     final data = inbox.value;
     if (data == null) {
       final error = inbox.error;
@@ -86,6 +120,17 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
         onTicketsTap: () => context.push('/requests/helpdesk'),
       );
     }
+
+    final reviewMap = <String, ApprovalItem>{};
+    for (final item in data.pendingReviews) {
+      reviewMap[item.key] = item;
+    }
+    if (approvals != null) {
+      for (final item in approvals.items) {
+        reviewMap.putIfAbsent(item.key, () => item);
+      }
+    }
+    final teamReviews = reviewMap.values.toList();
 
     final visible = switch (_filter) {
       _Filter.all => data.requests,
@@ -104,7 +149,38 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
       ),
       children: [
         _TicketsShortcut(onTap: () => context.push('/requests/helpdesk')),
+        if (teamReviews.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.x16),
+          SectionHeader(
+            title: 'Waiting for your review (${teamReviews.length})',
+            actionLabel: 'All approvals',
+            onAction: () => context.push('/team/approvals'),
+          ),
+          const SizedBox(height: AppSpace.x10),
+          for (final item in teamReviews.take(4)) ...[
+            _TeamReviewCard(
+              item: item,
+              busy: _busyKeys.contains(item.key),
+              onApprove: () => _decideInline(item, approve: true),
+              onReject: item.canReject
+                  ? () => _decideInline(item, approve: false)
+                  : null,
+            ),
+            const SizedBox(height: AppSpace.x10),
+          ],
+          if (teamReviews.length > 4)
+            AppButton(
+              label: 'See all ${teamReviews.length} pending reviews',
+              compact: true,
+              tone: AppButtonTone.quiet,
+              onPressed: () => context.push('/team/approvals'),
+            ),
+        ],
         const SizedBox(height: AppSpace.x14),
+        if (teamReviews.isNotEmpty) ...[
+          const EyebrowLabel('My requests'),
+          const SizedBox(height: AppSpace.x8),
+        ],
         Wrap(
           spacing: AppSpace.x8,
           runSpacing: AppSpace.x8,
@@ -173,6 +249,8 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
               builder: (sheetContext, ref, _) {
                 final canRequestWfh =
                     ref.watch(canRequestFlexibleWfhProvider).value ?? false;
+                final canRequestOfficeWfh =
+                    ref.watch(canRequestOfficeWfhProvider).value ?? false;
 
                 return Column(
                   mainAxisSize: MainAxisSize.min,
@@ -192,6 +270,18 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
                         context.push('/requests/shift-request');
                       },
                     ),
+                    if (canRequestOfficeWfh) ...[
+                      const SizedBox(height: AppSpace.x10),
+                      _CreateOption(
+                        icon: Icons.home_work_outlined,
+                        title: 'Work from home',
+                        subtitle: 'Request office-to-WFH days',
+                        onTap: () {
+                          Navigator.of(sheetContext).pop();
+                          context.push('/requests/office-wfh');
+                        },
+                      ),
+                    ],
                     if (canRequestWfh) ...[
                       const SizedBox(height: AppSpace.x10),
                       _CreateOption(
@@ -466,6 +556,88 @@ class _RequestRow extends StatelessWidget {
     RequestState.cancelled => StatusTone.neutral,
     RequestState.pending => StatusTone.warning,
   };
+}
+
+class _TeamReviewCard extends StatelessWidget {
+  const _TeamReviewCard({
+    required this.item,
+    required this.busy,
+    required this.onApprove,
+    this.onReject,
+  });
+
+  final ApprovalItem item;
+  final bool busy;
+  final VoidCallback onApprove;
+  final VoidCallback? onReject;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpace.x14),
+      background: AppColors.surface,
+      borderColor: AppColors.warningBorder,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    EyebrowLabel(item.kind.label, color: AppColors.warningInk),
+                    const SizedBox(height: AppSpace.x4),
+                    Text(
+                      item.name,
+                      style: AppText.cardTitle.copyWith(fontSize: 14.5),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(item.ask, style: AppText.body),
+                    if (item.reason != null && item.reason!.isNotEmpty) ...[
+                      const SizedBox(height: AppSpace.x4),
+                      Text(
+                        item.reason!,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.meta,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpace.x8),
+              const StatusChip('Needs you', tone: StatusTone.warning),
+            ],
+          ),
+          const SizedBox(height: AppSpace.x12),
+          Row(
+            children: [
+              Expanded(
+                child: AppButton(
+                  label: busy ? 'Saving…' : 'Approve',
+                  compact: true,
+                  onPressed: busy ? null : onApprove,
+                ),
+              ),
+              if (onReject != null) ...[
+                const SizedBox(width: AppSpace.x8),
+                Expanded(
+                  child: AppButton(
+                    label: busy ? 'Saving…' : 'Reject',
+                    compact: true,
+                    tone: AppButtonTone.quiet,
+                    onPressed: busy ? null : onReject,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _EmptyRequests extends StatelessWidget {

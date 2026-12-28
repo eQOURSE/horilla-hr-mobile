@@ -1,8 +1,10 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/api/api_failure.dart';
 import '../../../core/auth/session.dart';
+import '../../approvals/data/approval_models.dart';
 import 'request_models.dart';
 
 class RequestsApi {
@@ -63,13 +65,60 @@ class RequestsApi {
     }
   }
 
-  /// Four endpoints, one list.
+  Future<Map<String, dynamic>> fetchOfficeWFH() async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/attendance/office-wfh/',
+      );
+      return response.data ?? const {};
+    } on DioException catch (e) {
+      final failure = e.error;
+      throw failure is ApiFailure ? failure : const ApiUnknown();
+    }
+  }
+
+  Future<void> requestOfficeWFH({
+    required DateTime start,
+    required DateTime end,
+    required String reason,
+  }) async {
+    try {
+      final fmt = DateFormat('yyyy-MM-dd');
+      await _dio.post<dynamic>(
+        '/attendance/office-wfh/',
+        data: {
+          'start': fmt.format(start),
+          'end': fmt.format(end),
+          'reason': reason,
+        },
+      );
+    } on DioException catch (e) {
+      final failure = e.error;
+      throw failure is ApiFailure ? failure : const ApiUnknown();
+    }
+  }
+
+  Future<void> reviewOfficeWFH(int id, String decision) async {
+    try {
+      await _dio.post<dynamic>(
+        '/attendance/office-wfh/$id/',
+        data: {'decision': decision},
+      );
+    } on DioException catch (e) {
+      final failure = e.error;
+      throw failure is ApiFailure ? failure : const ApiUnknown();
+    }
+  }
+
+  /// Combines standard HR request endpoints with eQOURSE attendance requests
+  /// (short breaks, flexible WFH, office WFH) plus pending team reviews.
   ///
   /// They are fetched concurrently, and a failure in any one does not take
   /// the screen down: a person with three shift requests should still see
-  /// them when the asset service is unhappy. If every endpoint fails, the
-  /// first [ApiFailure] is thrown so the screen can show an error and retry.
-  Future<RequestInbox> fetchInbox() async {
+  /// them when the asset service is unhappy. If every core endpoint fails and
+  /// no requests loaded, the first [ApiFailure] is thrown so the screen can
+  /// show an error and retry.
+  Future<RequestInbox> fetchInbox({int selfId = 0}) async {
     final sources = <(String, WorkRequest? Function(Object?))>[
       (
         '/base/shift-requests/',
@@ -95,9 +144,63 @@ class RequestsApi {
         }
       }),
     );
-    if (failures.length == sources.length) throw failures.first;
 
-    final merged = results.expand((r) => r).toList()
+    final pendingReviews = <ApprovalItem>[];
+    final extraRequests = <WorkRequest>[];
+
+    Future<void> loadTimed({
+      required String path,
+      required WorkRequest? Function(Object?) parseOwn,
+      required ApprovalItem? Function(Object?) parseReview,
+      bool ignore404 = false,
+    }) async {
+      try {
+        final response = await _dio.get<Map<String, dynamic>>(path);
+        final body = response.data ?? const {};
+        final ownList = body['requests'];
+        if (ownList is List) {
+          extraRequests.addAll(ownList.map(parseOwn).whereType<WorkRequest>());
+        }
+        final reviewList = body['pending_reviews'];
+        if (reviewList is List) {
+          pendingReviews.addAll(
+            reviewList.map(parseReview).whereType<ApprovalItem>(),
+          );
+        }
+      } on DioException catch (e) {
+        final failure = e.error;
+        if (ignore404 && failure is ApiNotFound) return;
+        if (failure is ApiFailure) failures.add(failure);
+      }
+    }
+
+    await Future.wait([
+      loadTimed(
+        path: '/attendance/short-breaks/',
+        parseOwn: WorkRequest.fromShortBreak,
+        parseReview: (v) => ApprovalItem.fromShortBreak(v, selfId: selfId),
+      ),
+      loadTimed(
+        path: '/attendance/flexible-wfh/',
+        parseOwn: WorkRequest.fromFlexibleWfh,
+        parseReview: (v) => ApprovalItem.fromFlexibleWfh(v, selfId: selfId),
+      ),
+      loadTimed(
+        path: '/attendance/office-wfh/',
+        parseOwn: WorkRequest.fromOfficeWfh,
+        parseReview: (v) => ApprovalItem.fromOfficeWfh(v, selfId: selfId),
+        ignore404: true,
+      ),
+    ]);
+
+    if (failures.length >= sources.length + 2 &&
+        results.every((r) => r.isEmpty) &&
+        extraRequests.isEmpty &&
+        pendingReviews.isEmpty) {
+      throw failures.first;
+    }
+
+    final merged = [...results.expand((r) => r), ...extraRequests]
       // Newest first, and anything undated last rather than pinned to the top
       // by a null sorting as epoch.
       ..sort((a, b) {
@@ -107,7 +210,14 @@ class RequestsApi {
         return b.date!.compareTo(a.date!);
       });
 
-    return RequestInbox(requests: merged);
+    pendingReviews.sort((a, b) {
+      if (a.submitted == null && b.submitted == null) return 0;
+      if (a.submitted == null) return 1;
+      if (b.submitted == null) return -1;
+      return b.submitted!.compareTo(a.submitted!);
+    });
+
+    return RequestInbox(requests: merged, pendingReviews: pendingReviews);
   }
 
   // --- lookups for the create screens ---------------------------------
@@ -238,7 +348,19 @@ final requestsApiProvider = Provider<RequestsApi>(
 );
 
 final requestInboxProvider = FutureProvider<RequestInbox>((ref) {
-  return ref.watch(requestsApiProvider).fetchInbox();
+  final selfId = ref.watch(sessionProvider)?.user.id ?? 0;
+  return ref.watch(requestsApiProvider).fetchInbox(selfId: selfId);
+});
+
+final canRequestOfficeWfhProvider = FutureProvider.autoDispose<bool>((
+  ref,
+) async {
+  try {
+    final data = await ref.watch(requestsApiProvider).fetchOfficeWFH();
+    return data['can_submit'] == true;
+  } on ApiFailure {
+    return false;
+  }
 });
 
 final shiftOptionsProvider = FutureProvider<List<RequestOption>>((ref) {

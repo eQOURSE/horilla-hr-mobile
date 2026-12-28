@@ -62,9 +62,11 @@ final List<(String name, String path, Object? extra)> _shots = [
   ('helpdesk', '/requests/helpdesk', null),
   ('helpdesk-detail', '/requests/helpdesk/104', null),
   ('flexible-wfh', '/requests/flexible-wfh', null),
+  ('office-wfh', '/requests/office-wfh', null),
   ('approvals', '/team/approvals', null),
   ('approvals-attendance', '/team/approvals', null),
   ('me', '/me', null),
+  ('performance-daily-work', '/me/performance', null),
   ('performance-okrs', '/me/performance', null),
   ('performance-kr-detail', '/me/performance', null),
   ('performance-feedback', '/me/performance', null),
@@ -99,6 +101,139 @@ ApiClient _buildPreviewApiClient() {
       onRequest: (options, handler) {
         final path = options.path;
         if (path == '/helpdesk/support/') {
+          if (options.path == '/attendance/office-wfh/') {
+            handler.resolve(
+              Response<Map<String, dynamic>>(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'can_submit': true,
+                  'can_review': true,
+                  'requests': [
+                    {
+                      'id': 31,
+                      'requested_date': '2026-12-22',
+                      'requested_till': '2026-12-23',
+                      'description': 'Intercity travel',
+                      'status': 'pending',
+                    },
+                  ],
+                  'pending_reviews': [
+                    {
+                      'id': 32,
+                      'employee_id': 9,
+                      'employee_name': 'Neha Gupta',
+                      'requested_date': '2026-12-24',
+                      'requested_till': '2026-12-24',
+                      'description': 'Doctor follow-up',
+                      'status': 'pending',
+                    },
+                  ],
+                },
+              ),
+            );
+            return;
+          }
+          if (options.path == '/attendance/short-breaks/') {
+            handler.resolve(
+              Response<Map<String, dynamic>>(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'can_review': true,
+                  'requests': const [],
+                  'pending_reviews': [
+                    {
+                      'id': 88,
+                      'employee_id': 9,
+                      'employee_name': 'Neha Gupta',
+                      'starts_at': '2026-12-19T11:00:00Z',
+                      'ends_at': '2026-12-19T11:30:00Z',
+                      'status': 'pending',
+                      'reason': 'Urgent bank visit',
+                    },
+                  ],
+                },
+              ),
+            );
+            return;
+          }
+          if (options.path == '/pms/daily-work/') {
+            handler.resolve(
+              Response<Map<String, dynamic>>(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'day': '2026-12-19',
+                  'self_id': 1,
+                  'can_review_team': true,
+                  'document': '',
+                  'progress': {'completed': 1, 'total': 2},
+                  'report': {
+                    'id': 5,
+                    'day': '2026-12-19',
+                    'rating': 4,
+                    'rating_label': 'Good',
+                    'manager_remarks': 'Smooth sprint progress across mobile.',
+                    'rated_by_name': 'Sunil GM',
+                  },
+                  'people': [
+                    {'id': 1, 'name': 'Bhavesh AI'},
+                    {'id': 9, 'name': 'Neha Gupta'},
+                  ],
+                  'tasks': [
+                    {
+                      'id': 10,
+                      'segment': 'eqourse',
+                      'segment_label': 'eQOURSE',
+                      'summary': 'Unified approvals & short breaks live',
+                      'status': 'completed',
+                      'status_label': 'Completed',
+                      'effective_status': 'Completed',
+                      'assigned_by_name': 'Bhavesh AI',
+                    },
+                    {
+                      'id': 11,
+                      'segment': 'tutrain',
+                      'segment_label': 'Tutrain',
+                      'summary': 'Verify guided Office WFH request screen',
+                      'status': 'ongoing',
+                      'status_label': 'On going',
+                      'effective_status': 'On going',
+                      'reason': 'Waiting on final QA',
+                      'assigned_by_name': 'Bhavesh AI',
+                    },
+                  ],
+                  'history': [
+                    {
+                      'id': 4,
+                      'day': '2026-12-18',
+                      'rating': 5,
+                      'task_count': 3,
+                    },
+                  ],
+                  'actions': {
+                    'unfinished': const [],
+                    'to_review': [
+                      {
+                        'id': 20,
+                        'employee_name': 'Neha Gupta',
+                        'segment': 'eqourse',
+                        'segment_label': 'eQOURSE',
+                        'summary': 'QA verification of Build 36',
+                        'status': 'completed',
+                        'status_label': 'Completed',
+                        'effective_status': 'Awaiting review',
+                      },
+                    ],
+                    'blockers': const [],
+                    'team_reports': const [],
+                  },
+                },
+              ),
+            );
+            return;
+          }
           if (options.path == '/pms/employee-objective/') {
             handler.resolve(
               Response<Map<String, dynamic>>(
@@ -457,6 +592,139 @@ ApiClient _buildPreviewApiClient() {
             path == '/attendance/short-breaks/') {
           final now = DateTime.now();
           final today = DateTime(now.year, now.month, now.day);
+          if (options.path == '/attendance/office-wfh/') {
+            handler.resolve(
+              Response<Map<String, dynamic>>(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'can_submit': true,
+                  'can_review': true,
+                  'requests': [
+                    {
+                      'id': 31,
+                      'requested_date': '2026-12-22',
+                      'requested_till': '2026-12-23',
+                      'description': 'Intercity travel',
+                      'status': 'pending',
+                    },
+                  ],
+                  'pending_reviews': [
+                    {
+                      'id': 32,
+                      'employee_id': 9,
+                      'employee_name': 'Neha Gupta',
+                      'requested_date': '2026-12-24',
+                      'requested_till': '2026-12-24',
+                      'description': 'Doctor follow-up',
+                      'status': 'pending',
+                    },
+                  ],
+                },
+              ),
+            );
+            return;
+          }
+          if (options.path == '/attendance/short-breaks/') {
+            handler.resolve(
+              Response<Map<String, dynamic>>(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'can_review': true,
+                  'requests': const [],
+                  'pending_reviews': [
+                    {
+                      'id': 88,
+                      'employee_id': 9,
+                      'employee_name': 'Neha Gupta',
+                      'starts_at': '2026-12-19T11:00:00Z',
+                      'ends_at': '2026-12-19T11:30:00Z',
+                      'status': 'pending',
+                      'reason': 'Urgent bank visit',
+                    },
+                  ],
+                },
+              ),
+            );
+            return;
+          }
+          if (options.path == '/pms/daily-work/') {
+            handler.resolve(
+              Response<Map<String, dynamic>>(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'day': '2026-12-19',
+                  'self_id': 1,
+                  'can_review_team': true,
+                  'document': '',
+                  'progress': {'completed': 1, 'total': 2},
+                  'report': {
+                    'id': 5,
+                    'day': '2026-12-19',
+                    'rating': 4,
+                    'rating_label': 'Good',
+                    'manager_remarks': 'Smooth sprint progress across mobile.',
+                    'rated_by_name': 'Sunil GM',
+                  },
+                  'people': [
+                    {'id': 1, 'name': 'Bhavesh AI'},
+                    {'id': 9, 'name': 'Neha Gupta'},
+                  ],
+                  'tasks': [
+                    {
+                      'id': 10,
+                      'segment': 'eqourse',
+                      'segment_label': 'eQOURSE',
+                      'summary': 'Unified approvals & short breaks live',
+                      'status': 'completed',
+                      'status_label': 'Completed',
+                      'effective_status': 'Completed',
+                      'assigned_by_name': 'Bhavesh AI',
+                    },
+                    {
+                      'id': 11,
+                      'segment': 'tutrain',
+                      'segment_label': 'Tutrain',
+                      'summary': 'Verify guided Office WFH request screen',
+                      'status': 'ongoing',
+                      'status_label': 'On going',
+                      'effective_status': 'On going',
+                      'reason': 'Waiting on final QA',
+                      'assigned_by_name': 'Bhavesh AI',
+                    },
+                  ],
+                  'history': [
+                    {
+                      'id': 4,
+                      'day': '2026-12-18',
+                      'rating': 5,
+                      'task_count': 3,
+                    },
+                  ],
+                  'actions': {
+                    'unfinished': const [],
+                    'to_review': [
+                      {
+                        'id': 20,
+                        'employee_name': 'Neha Gupta',
+                        'segment': 'eqourse',
+                        'segment_label': 'eQOURSE',
+                        'summary': 'QA verification of Build 36',
+                        'status': 'completed',
+                        'status_label': 'Completed',
+                        'effective_status': 'Awaiting review',
+                      },
+                    ],
+                    'blockers': const [],
+                    'team_reports': const [],
+                  },
+                },
+              ),
+            );
+            return;
+          }
           if (options.path == '/pms/employee-objective/') {
             handler.resolve(
               Response<Map<String, dynamic>>(
@@ -663,6 +931,134 @@ ApiClient _buildPreviewApiClient() {
                     'status': 'pending',
                   },
                 ],
+              },
+            ),
+          );
+          return;
+        }
+        if (options.path == '/attendance/office-wfh/') {
+          handler.resolve(
+            Response<Map<String, dynamic>>(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'can_submit': true,
+                'can_review': true,
+                'requests': [
+                  {
+                    'id': 31,
+                    'requested_date': '2026-12-22',
+                    'requested_till': '2026-12-23',
+                    'description': 'Intercity travel',
+                    'status': 'pending',
+                  },
+                ],
+                'pending_reviews': [
+                  {
+                    'id': 32,
+                    'employee_id': 9,
+                    'employee_name': 'Neha Gupta',
+                    'requested_date': '2026-12-24',
+                    'requested_till': '2026-12-24',
+                    'description': 'Doctor follow-up',
+                    'status': 'pending',
+                  },
+                ],
+              },
+            ),
+          );
+          return;
+        }
+        if (options.path == '/attendance/short-breaks/') {
+          handler.resolve(
+            Response<Map<String, dynamic>>(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'can_review': true,
+                'requests': const [],
+                'pending_reviews': [
+                  {
+                    'id': 88,
+                    'employee_id': 9,
+                    'employee_name': 'Neha Gupta',
+                    'starts_at': '2026-12-19T11:00:00Z',
+                    'ends_at': '2026-12-19T11:30:00Z',
+                    'status': 'pending',
+                    'reason': 'Urgent bank visit',
+                  },
+                ],
+              },
+            ),
+          );
+          return;
+        }
+        if (options.path == '/pms/daily-work/') {
+          handler.resolve(
+            Response<Map<String, dynamic>>(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'day': '2026-12-19',
+                'self_id': 1,
+                'can_review_team': true,
+                'document': '',
+                'progress': {'completed': 1, 'total': 2},
+                'report': {
+                  'id': 5,
+                  'day': '2026-12-19',
+                  'rating': 4,
+                  'rating_label': 'Good',
+                  'manager_remarks': 'Smooth sprint progress across mobile.',
+                  'rated_by_name': 'Sunil GM',
+                },
+                'people': [
+                  {'id': 1, 'name': 'Bhavesh AI'},
+                  {'id': 9, 'name': 'Neha Gupta'},
+                ],
+                'tasks': [
+                  {
+                    'id': 10,
+                    'segment': 'eqourse',
+                    'segment_label': 'eQOURSE',
+                    'summary': 'Unified approvals & short breaks live',
+                    'status': 'completed',
+                    'status_label': 'Completed',
+                    'effective_status': 'Completed',
+                    'assigned_by_name': 'Bhavesh AI',
+                  },
+                  {
+                    'id': 11,
+                    'segment': 'tutrain',
+                    'segment_label': 'Tutrain',
+                    'summary': 'Verify guided Office WFH request screen',
+                    'status': 'ongoing',
+                    'status_label': 'On going',
+                    'effective_status': 'On going',
+                    'reason': 'Waiting on final QA',
+                    'assigned_by_name': 'Bhavesh AI',
+                  },
+                ],
+                'history': [
+                  {'id': 4, 'day': '2026-12-18', 'rating': 5, 'task_count': 3},
+                ],
+                'actions': {
+                  'unfinished': const [],
+                  'to_review': [
+                    {
+                      'id': 20,
+                      'employee_name': 'Neha Gupta',
+                      'segment': 'eqourse',
+                      'segment_label': 'eQOURSE',
+                      'summary': 'QA verification of Build 36',
+                      'status': 'completed',
+                      'status_label': 'Completed',
+                      'effective_status': 'Awaiting review',
+                    },
+                  ],
+                  'blockers': const [],
+                  'team_reports': const [],
+                },
               },
             ),
           );
@@ -1067,6 +1463,15 @@ void main() {
         }
       }
 
+      if (name == 'performance-daily-work') {
+        final chip = find.textContaining('Daily Work (');
+        if (chip.evaluate().isNotEmpty) {
+          await tester.tap(chip.first);
+          for (var i = 0; i < 6; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+        }
+      }
       if (name == 'performance-kr-detail') {
         final target = find.text('Ship Mobile Update #3 (OKRs & Feedback)');
         if (target.evaluate().isNotEmpty) {
@@ -1114,6 +1519,15 @@ void main() {
         }
       }
 
+      if (name == 'performance-daily-work') {
+        final chip = find.textContaining('Daily Work (');
+        if (chip.evaluate().isNotEmpty) {
+          await tester.tap(chip.first);
+          for (var i = 0; i < 6; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+        }
+      }
       if (name == 'performance-kr-detail') {
         final target = find.text('Ship Mobile Update #3 (OKRs & Feedback)');
         if (target.evaluate().isNotEmpty) {
@@ -1157,6 +1571,15 @@ void main() {
         final sheetLabel = find.text('Colleagues with approved leave today.');
         if (sheetLabel.evaluate().isNotEmpty) {
           Navigator.of(tester.element(sheetLabel.first)).pop();
+          for (var i = 0; i < 6; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+        }
+      }
+      if (name == 'performance-daily-work') {
+        final chip = find.textContaining('Daily Work (');
+        if (chip.evaluate().isNotEmpty) {
+          await tester.tap(chip.first);
           for (var i = 0; i < 6; i++) {
             await tester.pump(const Duration(milliseconds: 100));
           }

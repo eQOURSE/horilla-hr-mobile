@@ -82,22 +82,59 @@ class ApprovalsApi {
           currencySymbol: currencySymbol,
         ),
       ),
+      (
+        '/attendance/wfh-checkout-reviews/',
+        const {},
+        (v) => ApprovalItem.fromWfhCheckout(v, selfId: selfId),
+      ),
+    ];
+
+    final reviewSources = <(String, String, _Parse)>[
+      (
+        '/attendance/short-breaks/',
+        'pending_reviews',
+        (v) => ApprovalItem.fromShortBreak(v, selfId: selfId),
+      ),
+      (
+        '/attendance/flexible-wfh/',
+        'pending_reviews',
+        (v) => ApprovalItem.fromFlexibleWfh(v, selfId: selfId),
+      ),
+      (
+        '/attendance/office-wfh/',
+        'pending_reviews',
+        (v) => ApprovalItem.fromOfficeWfh(v, selfId: selfId),
+      ),
     ];
 
     // One unavailable source must not blank the others -- but if every one
     // failed, "All caught up" would be a lie, so that surfaces as an error.
     final failures = <ApiFailure>[];
-    final results = await Future.wait(
-      sources.map((s) async {
+    final results = await Future.wait([
+      ...sources.map((s) async {
         try {
           return await _allPages(s.$1, s.$2, s.$3);
+        } on ApiNotFound {
+          return const <ApprovalItem>[];
         } on ApiFailure catch (f) {
           failures.add(f);
           return const <ApprovalItem>[];
         }
       }),
-    );
-    if (failures.length == sources.length) throw failures.first;
+      ...reviewSources.map((s) async {
+        try {
+          return await _reviewList(s.$1, s.$2, s.$3);
+        } on ApiNotFound {
+          return const <ApprovalItem>[];
+        } on ApiFailure catch (f) {
+          failures.add(f);
+          return const <ApprovalItem>[];
+        }
+      }),
+    ]);
+    if (failures.length == sources.length + reviewSources.length) {
+      throw failures.first;
+    }
 
     final items = results.expand((r) => r).toList()
       ..sort((a, b) {
@@ -132,6 +169,18 @@ class ApprovalsApi {
       if (body is! Map<String, dynamic> || body['next'] == null) break;
     }
     return items;
+  }
+
+  Future<List<ApprovalItem>> _reviewList(
+    String path,
+    String key,
+    _Parse parse,
+  ) async {
+    final body = await _get(path, const {});
+    if (body is! Map<String, dynamic>) return const [];
+    final raw = body[key];
+    if (raw is! List) return const [];
+    return raw.map(parse).whereType<ApprovalItem>().toList();
   }
 
   Future<Object?> _get(String path, Map<String, dynamic> query) async {
@@ -185,6 +234,30 @@ class ApprovalsApi {
               'status': approve ? 'approved' : 'rejected',
               if (item.encashAmount != null) 'amount': item.encashAmount,
             },
+          );
+        case ApprovalKind.shortBreak:
+          await _send(
+            'POST',
+            '/attendance/short-breaks/$id/',
+            data: {'decision': approve ? 'approve' : 'reject'},
+          );
+        case ApprovalKind.flexibleWfh:
+          await _send(
+            'POST',
+            '/attendance/flexible-wfh/$id/',
+            data: {'decision': approve ? 'approve' : 'reject'},
+          );
+        case ApprovalKind.officeWfh:
+          await _send(
+            'POST',
+            '/attendance/office-wfh/$id/',
+            data: {'decision': approve ? 'approve' : 'reject'},
+          );
+        case ApprovalKind.wfhCheckout:
+          await _send(
+            'POST',
+            '/attendance/wfh-checkout-reviews/$id/',
+            data: {'decision': approve ? 'approve' : 'half_day'},
           );
       }
     } on ApiFailure catch (f) {
