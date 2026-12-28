@@ -164,6 +164,9 @@ String? resolveNotificationRoute(String? redirect) {
   if (path.startsWith('/attendance/wfh-checkout-reviews')) {
     return null;
   }
+  if (path.startsWith('/attendance/office-wfh')) {
+    return '/requests/office-wfh';
+  }
   if (path.startsWith('/attendance/short-breaks')) {
     return '/requests/short-breaks';
   }
