@@ -21,6 +21,7 @@ enum RequestKind {
   shortBreak('Short break'),
   flexibleWfh('Flexible WFH'),
   officeWfh('Office WFH'),
+  dayOffWork('Work on day off'),
   asset('Asset'),
   reimbursement('Reimbursement'),
   attendance('Attendance fix');
@@ -176,6 +177,42 @@ class WorkRequest {
           : RequestState.pending,
       date: start,
       detail: desc != null && desc.isNotEmpty ? desc : null,
+    );
+  }
+
+  static WorkRequest? fromDayOffWork(Object? value) {
+    if (value is! Map<String, dynamic>) return null;
+    final day = _date(value['day']);
+    final portionLabel = value['portion_label']?.toString().trim();
+    final portion = portionLabel != null && portionLabel.isNotEmpty
+        ? portionLabel
+        : (value['portion'] == 'full' ? 'Full day' : 'Half day');
+    final startsAt = value['starts_at']?.toString();
+    final endsAt = value['ends_at']?.toString();
+    final window =
+        (startsAt != null &&
+            startsAt.length >= 5 &&
+            endsAt != null &&
+            endsAt.length >= 5)
+        ? '${startsAt.substring(0, 5)}–${endsAt.substring(0, 5)}'
+        : null;
+    final dateText = day != null ? DateFormat('EEE, d MMM').format(day) : null;
+    final titleParts = [?dateText, portion, ?window];
+    final reason = value['reason']?.toString().trim();
+    final credited = value['leave_credited_at'] != null;
+    final detailParts = [
+      if (credited) '+1 Casual Leave credited',
+      if (reason != null && reason.isNotEmpty) reason,
+    ];
+    return WorkRequest(
+      id: value['id'] is int ? value['id'] as int : 0,
+      kind: RequestKind.dayOffWork,
+      title: titleParts.isEmpty
+          ? RequestKind.dayOffWork.label
+          : titleParts.join(' · '),
+      state: _fromStatusString(value['status']),
+      date: day,
+      detail: detailParts.isNotEmpty ? detailParts.join(' · ') : null,
     );
   }
 

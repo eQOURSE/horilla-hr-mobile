@@ -167,6 +167,9 @@ String? resolveNotificationRoute(String? redirect) {
   if (path.startsWith('/attendance/office-wfh')) {
     return '/requests/office-wfh';
   }
+  if (path.startsWith('/attendance/day-off-work')) {
+    return '/requests/day-off-work';
+  }
   if (path.startsWith('/attendance/short-breaks')) {
     return '/requests/short-breaks';
   }
