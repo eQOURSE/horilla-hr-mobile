@@ -28,8 +28,12 @@ enum ApprovalKind {
   leaveCancellation('Leave cancellation', ApprovalFilter.leave),
   allocation('Leave allocation', ApprovalFilter.leave),
   attendance('Attendance fix', ApprovalFilter.attendance),
+  shortBreak('Short break', ApprovalFilter.attendance),
+  wfhCheckout('WFH checkout', ApprovalFilter.attendance),
   shift('Shift change', ApprovalFilter.workType),
   workType('Work type', ApprovalFilter.workType),
+  flexibleWfh('Flexible WFH', ApprovalFilter.workType),
+  officeWfh('Office WFH', ApprovalFilter.workType),
   reimbursement('Reimbursement', ApprovalFilter.expense);
 
   const ApprovalKind(this.label, this.filter);
@@ -246,6 +250,98 @@ class ApprovalItem {
     );
   }
 
+  static ApprovalItem? fromShortBreak(Object? v, {required int selfId}) {
+    if (v is! Map<String, dynamic>) return null;
+    if ('${v['status'] ?? 'pending'}'.toLowerCase() != 'pending') return null;
+    final start = _date(v['starts_at']);
+    final end = _date(v['ends_at']);
+    return ApprovalItem(
+      kind: ApprovalKind.shortBreak,
+      id: _int(v['id']),
+      employeeId: _int(v['employee_id']),
+      name: _text(v['employee_name']) ?? _flatName(v),
+      ask: _windowLabel(start, end, fallback: 'Short break'),
+      reason: _text(v['reason']),
+      submitted: start,
+    );
+  }
+
+  static ApprovalItem? fromFlexibleWfh(Object? v, {required int selfId}) {
+    if (v is! Map<String, dynamic>) return null;
+    if ('${v['status'] ?? 'pending'}'.toLowerCase() != 'pending') return null;
+    final start = _date(v['starts_at']);
+    final end = _date(v['ends_at']);
+    return ApprovalItem(
+      kind: ApprovalKind.flexibleWfh,
+      id: _int(v['id']),
+      employeeId: _int(v['employee_id']),
+      name: _text(v['employee_name']) ?? _flatName(v),
+      ask: _windowLabel(start, end, fallback: 'Flexible WFH hours'),
+      submitted: start,
+    );
+  }
+
+  static ApprovalItem? fromOfficeWfh(Object? v, {required int selfId}) {
+    if (v is! Map<String, dynamic>) return null;
+    if (v['approved'] == true || v['canceled'] == true) return null;
+    final employeeId = _int(v['employee_id']);
+    if (employeeId != 0 && employeeId == selfId) return null;
+    final start = _date(v['requested_date']);
+    final end = _date(v['requested_till']);
+    return ApprovalItem(
+      kind: ApprovalKind.officeWfh,
+      id: _int(v['id']),
+      employeeId: employeeId,
+      name: _text(v['employee_name']) ?? _flatName(v),
+      ask: [
+        _text(v['work_type']) ?? 'Work from home',
+        if (start != null) _range(start, end),
+      ].join(' · '),
+      reason: _text(v['description']),
+      submitted: start,
+    );
+  }
+
+  static ApprovalItem? fromWfhCheckout(Object? v, {required int selfId}) {
+    if (v is! Map<String, dynamic> || v['pending'] != true) return null;
+    final employeeId = _int(v['employee_id']);
+    if (employeeId != 0 && employeeId == selfId) return null;
+    final date = _date(v['date']);
+    final checkout = _text(v['checkout']);
+    final dist = _num(v['distance_meters']);
+    return ApprovalItem(
+      kind: ApprovalKind.wfhCheckout,
+      id: _int(v['id']),
+      employeeId: employeeId,
+      name: _text(v['employee']) ?? 'Employee',
+      ask: [
+        'Outside WFH checkout',
+        if (date != null) _day.format(date),
+        ?checkout,
+      ].join(' · '),
+      warning: dist != null
+          ? '${dist.round()} m from saved WFH pin. Reject counts as half day.'
+          : 'Outside saved WFH location. Reject counts as half day.',
+      submitted: date,
+    );
+  }
+
+  static final _timeFmt = DateFormat('d MMM, h:mm a');
+  static final _shortTimeFmt = DateFormat('h:mm a');
+
+  static String _windowLabel(
+    DateTime? start,
+    DateTime? end, {
+    required String fallback,
+  }) {
+    if (start == null) return fallback;
+    if (end == null) return _timeFmt.format(start);
+    if (_sameDay(start, end)) {
+      return '${_timeFmt.format(start)}–${_shortTimeFmt.format(end)}';
+    }
+    return '${_timeFmt.format(start)} – ${_timeFmt.format(end)}';
+  }
+
   // --- helpers -------------------------------------------------------------
 
   static (int, String)? _nested(Object? v) {
@@ -357,6 +453,10 @@ class PendingApprovals {
     'leave': ApprovalKind.leave,
     'allocation': ApprovalKind.allocation,
     'attendance': ApprovalKind.attendance,
+    'short_break': ApprovalKind.shortBreak,
+    'flexible_wfh': ApprovalKind.flexibleWfh,
+    'office_wfh': ApprovalKind.officeWfh,
+    'wfh_checkout': ApprovalKind.wfhCheckout,
     'shift': ApprovalKind.shift,
     'work_type': ApprovalKind.workType,
     'reimbursement': ApprovalKind.reimbursement,

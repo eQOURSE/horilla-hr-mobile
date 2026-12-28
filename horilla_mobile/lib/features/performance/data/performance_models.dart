@@ -352,16 +352,305 @@ class MeetingItem {
   }
 }
 
+class DailyWorkPerson {
+  const DailyWorkPerson({required this.id, required this.name});
+
+  final int id;
+  final String name;
+
+  static DailyWorkPerson? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final id = _asInt(raw['id']);
+    final name = _asString(raw['name']);
+    if (id == null || name.isEmpty) return null;
+    return DailyWorkPerson(id: id, name: name);
+  }
+}
+
+class DailyWorkTaskItem {
+  const DailyWorkTaskItem({
+    required this.id,
+    required this.segment,
+    required this.segmentLabel,
+    required this.summary,
+    required this.status,
+    required this.statusLabel,
+    required this.effectiveStatus,
+    this.day,
+    this.reason = '',
+    this.assignedByName = '',
+    this.blockedByName,
+    this.blockerNote = '',
+    this.blockerCleared = false,
+    this.decision = '',
+    this.reviewNote = '',
+    this.employeeName = '',
+  });
+
+  final int id;
+  final String segment;
+  final String segmentLabel;
+  final String summary;
+  final String status;
+  final String statusLabel;
+  final String effectiveStatus;
+  final String? day;
+  final String reason;
+  final String assignedByName;
+  final String? blockedByName;
+  final String blockerNote;
+  final bool blockerCleared;
+  final String decision;
+  final String reviewNote;
+  final String employeeName;
+
+  static DailyWorkTaskItem? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final id = _asInt(raw['id']);
+    if (id == null) return null;
+    return DailyWorkTaskItem(
+      id: id,
+      segment: _asString(raw['segment'], 'eqourse'),
+      segmentLabel: _asString(raw['segment_label'], 'eQOURSE'),
+      summary: _asString(raw['summary']),
+      status: _asString(raw['status'], 'ongoing'),
+      statusLabel: _asString(raw['status_label'], 'On going'),
+      effectiveStatus: _asString(raw['effective_status'], 'On going'),
+      day: raw['day'] is String ? raw['day'] as String : null,
+      reason: _asString(raw['reason']),
+      assignedByName: _asString(raw['assigned_by_name']),
+      blockedByName: raw['blocked_by_name'] is String
+          ? (raw['blocked_by_name'] as String).trim()
+          : null,
+      blockerNote: _asString(raw['blocker_note']),
+      blockerCleared: raw['blocker_cleared_at'] != null,
+      decision: _asString(raw['decision']),
+      reviewNote: _asString(raw['review_note']),
+      employeeName: _asString(raw['employee_name']),
+    );
+  }
+}
+
+class DailyWorkHistoryItem {
+  const DailyWorkHistoryItem({
+    required this.id,
+    required this.day,
+    this.rating,
+    this.ratingLabel,
+    this.taskCount = 0,
+    this.reviewCount = 0,
+  });
+
+  final int id;
+  final String day;
+  final int? rating;
+  final String? ratingLabel;
+  final int taskCount;
+  final int reviewCount;
+
+  static DailyWorkHistoryItem? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final id = _asInt(raw['id']);
+    final day = _asString(raw['day']);
+    if (id == null || day.isEmpty) return null;
+    return DailyWorkHistoryItem(
+      id: id,
+      day: day,
+      rating: _asInt(raw['rating']),
+      ratingLabel: raw['rating_label'] is String
+          ? raw['rating_label'] as String
+          : null,
+      taskCount: _asInt(raw['task_count']) ?? 0,
+      reviewCount: _asInt(raw['review_count']) ?? 0,
+    );
+  }
+}
+
+class DailyWorkTeamReport {
+  const DailyWorkTeamReport({
+    required this.id,
+    required this.employeeId,
+    required this.employeeName,
+    required this.canRate,
+    required this.taskTotal,
+    required this.completedTasks,
+    this.rating,
+    this.ratingLabel,
+    this.managerRemarks = '',
+    this.tasks = const [],
+  });
+
+  final int id;
+  final int employeeId;
+  final String employeeName;
+  final bool canRate;
+  final int taskTotal;
+  final int completedTasks;
+  final int? rating;
+  final String? ratingLabel;
+  final String managerRemarks;
+  final List<DailyWorkTaskItem> tasks;
+
+  static DailyWorkTeamReport? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final id = _asInt(raw['id']);
+    final employeeId = _asInt(raw['employee_id']) ?? 0;
+    if (id == null) return null;
+    final rawTasks = raw['tasks'];
+    return DailyWorkTeamReport(
+      id: id,
+      employeeId: employeeId,
+      employeeName: _asString(raw['employee_name'], 'Employee'),
+      canRate: raw['can_rate'] == true,
+      taskTotal: _asInt(raw['task_total']) ?? 0,
+      completedTasks: _asInt(raw['completed_tasks']) ?? 0,
+      rating: _asInt(raw['rating']),
+      ratingLabel: raw['rating_label'] is String
+          ? raw['rating_label'] as String
+          : null,
+      managerRemarks: _asString(raw['manager_remarks']),
+      tasks: rawTasks is List
+          ? rawTasks
+                .map(DailyWorkTaskItem.fromJson)
+                .whereType<DailyWorkTaskItem>()
+                .toList(growable: false)
+          : const [],
+    );
+  }
+}
+
+class DailyWorkOverview {
+  const DailyWorkOverview({
+    required this.day,
+    required this.selfId,
+    required this.canReviewTeam,
+    required this.segments,
+    required this.statuses,
+    required this.people,
+    required this.document,
+    required this.completedTasks,
+    required this.totalTasks,
+    this.rating,
+    this.ratingLabel,
+    this.managerRemarks = '',
+    this.ratedByName,
+    this.tasks = const [],
+    this.history = const [],
+    this.unfinished = const [],
+    this.toReview = const [],
+    this.blockers = const [],
+    this.teamReports = const [],
+  });
+
+  final String day;
+  final int selfId;
+  final bool canReviewTeam;
+  final Map<String, String> segments;
+  final Map<String, String> statuses;
+  final List<DailyWorkPerson> people;
+  final String document;
+  final int completedTasks;
+  final int totalTasks;
+  final int? rating;
+  final String? ratingLabel;
+  final String managerRemarks;
+  final String? ratedByName;
+  final List<DailyWorkTaskItem> tasks;
+  final List<DailyWorkHistoryItem> history;
+  final List<DailyWorkTaskItem> unfinished;
+  final List<DailyWorkTaskItem> toReview;
+  final List<DailyWorkTaskItem> blockers;
+  final List<DailyWorkTeamReport> teamReports;
+
+  static DailyWorkOverview? fromJson(Object? raw) {
+    if (raw is! Map<String, dynamic>) return null;
+    final day = _asString(raw['day']);
+    if (day.isEmpty) return null;
+
+    Map<String, String> mapOf(Object? src, Map<String, String> fallback) {
+      if (src is! Map || src.isEmpty) return fallback;
+      return src.map((k, v) => MapEntry('$k', '$v'));
+    }
+
+    List<DailyWorkTaskItem> parseTasks(Object? src) => src is List
+        ? src
+              .map(DailyWorkTaskItem.fromJson)
+              .whereType<DailyWorkTaskItem>()
+              .toList(growable: false)
+        : const [];
+
+    final progress = raw['progress'] is Map ? raw['progress'] as Map : const {};
+    final report = raw['report'] is Map ? raw['report'] as Map : const {};
+    final actions = raw['actions'] is Map ? raw['actions'] as Map : const {};
+
+    return DailyWorkOverview(
+      day: day,
+      selfId: _asInt(raw['self_id']) ?? 0,
+      canReviewTeam: raw['can_review_team'] == true,
+      segments: mapOf(raw['segments'], const {
+        'eqourse': 'eQOURSE',
+        'tutrain': 'Tutrain',
+        'eqourseplus': 'eQOURSEPlus',
+        'other': 'Other',
+      }),
+      statuses: mapOf(raw['statuses'], const {
+        'completed': 'Completed',
+        'ongoing': 'On going',
+        'pending': 'Pending',
+        'on_hold': 'On hold',
+        'not_completed': 'Not completed',
+      }),
+      people: raw['people'] is List
+          ? (raw['people'] as List)
+                .map(DailyWorkPerson.fromJson)
+                .whereType<DailyWorkPerson>()
+                .toList(growable: false)
+          : const [],
+      document: _asString(raw['document']),
+      completedTasks: _asInt(progress['completed']) ?? 0,
+      totalTasks: _asInt(progress['total']) ?? 0,
+      rating: _asInt(report['rating']),
+      ratingLabel: report['rating_label'] is String
+          ? report['rating_label'] as String
+          : null,
+      managerRemarks: _asString(report['manager_remarks']),
+      ratedByName: report['rated_by_name'] is String
+          ? report['rated_by_name'] as String
+          : null,
+      tasks: parseTasks(raw['tasks']),
+      history: raw['history'] is List
+          ? (raw['history'] as List)
+                .map(DailyWorkHistoryItem.fromJson)
+                .whereType<DailyWorkHistoryItem>()
+                .toList(growable: false)
+          : const [],
+      unfinished: parseTasks(actions['unfinished']),
+      toReview: parseTasks(actions['to_review']),
+      blockers: parseTasks(actions['blockers']),
+      teamReports: actions['team_reports'] is List
+          ? (actions['team_reports'] as List)
+                .map(DailyWorkTeamReport.fromJson)
+                .whereType<DailyWorkTeamReport>()
+                .toList(growable: false)
+          : const [],
+    );
+  }
+}
+
 class PerformanceOverview {
   const PerformanceOverview({
     required this.objectives,
     required this.feedbacks,
     required this.meetings,
+    this.dailyWork,
+    this.unavailableSections = const {},
   });
 
   final List<EmployeeObjectiveItem> objectives;
   final List<FeedbackItem> feedbacks;
   final List<MeetingItem> meetings;
+  final DailyWorkOverview? dailyWork;
+  final Set<String> unavailableSections;
 
   List<EmployeeObjectiveItem> get activeObjectives =>
       objectives.where((o) => !o.archive).toList(growable: false);

@@ -40,6 +40,7 @@ import '../../features/requests/data/helpdesk_models.dart';
 import '../../features/requests/ui/asset_request_screen.dart';
 import '../../features/requests/ui/flexible_wfh_screen.dart';
 import '../../features/requests/ui/helpdesk_screen.dart';
+import '../../features/requests/ui/office_wfh_screen.dart';
 import '../../features/requests/ui/reimburse_screen.dart';
 import '../../features/requests/ui/requests_screen.dart';
 import '../../features/requests/ui/shift_request_screen.dart';
@@ -310,6 +311,11 @@ GoRouter buildRouter({
                     path: 'flexible-wfh',
                     pageBuilder: (context, state) =>
                         _fadeSlidePage(state, const FlexibleWFHScreen()),
+                  ),
+                  GoRoute(
+                    path: 'office-wfh',
+                    pageBuilder: (context, state) =>
+                        _fadeSlidePage(state, const OfficeWfhScreen()),
                   ),
                   GoRoute(
                     path: 'short-breaks',
