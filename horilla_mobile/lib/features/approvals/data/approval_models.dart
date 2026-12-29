@@ -34,6 +34,7 @@ enum ApprovalKind {
   workType('Work type', ApprovalFilter.workType),
   flexibleWfh('Flexible WFH', ApprovalFilter.workType),
   officeWfh('Office WFH', ApprovalFilter.workType),
+  dayOffWork('Day-off work', ApprovalFilter.workType),
   reimbursement('Reimbursement', ApprovalFilter.expense);
 
   const ApprovalKind(this.label, this.filter);
@@ -302,6 +303,36 @@ class ApprovalItem {
     );
   }
 
+  static ApprovalItem? fromDayOffWork(Object? v, {required int selfId}) {
+    if (v is! Map<String, dynamic>) return null;
+    if ('${v['status'] ?? 'pending'}'.toLowerCase() != 'pending') return null;
+    final employeeId = _int(v['employee_id']);
+    if (employeeId != 0 && employeeId == selfId) return null;
+    final day = _date(v['day']);
+    final portion =
+        _text(v['portion_label']) ??
+        (v['portion'] == 'full' ? 'Full day' : 'Half day');
+    final startsAt = _hm(v['starts_at']);
+    final endsAt = _hm(v['ends_at']);
+    final window = (startsAt != null && endsAt != null)
+        ? '$startsAt–$endsAt'
+        : null;
+    return ApprovalItem(
+      kind: ApprovalKind.dayOffWork,
+      id: _int(v['id']),
+      employeeId: employeeId,
+      name: _text(v['employee_name']) ?? _flatName(v),
+      ask: [
+        if (day != null) DateFormat('EEE, d MMM').format(day),
+        portion,
+        ?window,
+      ].join(' · '),
+      reason: _text(v['reason']),
+      warning: '+1 Casual Leave credit upon completing approved hours.',
+      submitted: _date(v['created_at']) ?? day,
+    );
+  }
+
   static ApprovalItem? fromWfhCheckout(Object? v, {required int selfId}) {
     if (v is! Map<String, dynamic> || v['pending'] != true) return null;
     final employeeId = _int(v['employee_id']);
@@ -456,6 +487,7 @@ class PendingApprovals {
     'short_break': ApprovalKind.shortBreak,
     'flexible_wfh': ApprovalKind.flexibleWfh,
     'office_wfh': ApprovalKind.officeWfh,
+    'day_off_work': ApprovalKind.dayOffWork,
     'wfh_checkout': ApprovalKind.wfhCheckout,
     'shift': ApprovalKind.shift,
     'work_type': ApprovalKind.workType,

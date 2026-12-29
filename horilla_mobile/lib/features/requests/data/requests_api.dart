@@ -110,6 +110,54 @@ class RequestsApi {
     }
   }
 
+  Future<Map<String, dynamic>> fetchDayOffWork() async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/attendance/day-off-work/',
+      );
+      return response.data ?? const {};
+    } on DioException catch (e) {
+      final failure = e.error;
+      throw failure is ApiFailure ? failure : const ApiUnknown();
+    }
+  }
+
+  Future<void> requestDayOffWork({
+    required DateTime day,
+    required String portion,
+    required String startsAt,
+    required String endsAt,
+    required String reason,
+  }) async {
+    try {
+      await _dio.post<dynamic>(
+        '/attendance/day-off-work/',
+        data: {
+          'day': DateFormat('yyyy-MM-dd').format(day),
+          'portion': portion,
+          'starts_at': startsAt,
+          'ends_at': endsAt,
+          'reason': reason,
+        },
+      );
+    } on DioException catch (e) {
+      final failure = e.error;
+      throw failure is ApiFailure ? failure : const ApiUnknown();
+    }
+  }
+
+  Future<void> reviewDayOffWork(int id, String decision) async {
+    try {
+      await _dio.post<dynamic>(
+        '/attendance/day-off-work/$id/',
+        data: {'decision': decision},
+      );
+    } on DioException catch (e) {
+      final failure = e.error;
+      throw failure is ApiFailure ? failure : const ApiUnknown();
+    }
+  }
+
   /// Combines standard HR request endpoints with eQOURSE attendance requests
   /// (short breaks, flexible WFH, office WFH) plus pending team reviews.
   ///
@@ -189,6 +237,12 @@ class RequestsApi {
         path: '/attendance/office-wfh/',
         parseOwn: WorkRequest.fromOfficeWfh,
         parseReview: (v) => ApprovalItem.fromOfficeWfh(v, selfId: selfId),
+        ignore404: true,
+      ),
+      loadTimed(
+        path: '/attendance/day-off-work/',
+        parseOwn: WorkRequest.fromDayOffWork,
+        parseReview: (v) => ApprovalItem.fromDayOffWork(v, selfId: selfId),
         ignore404: true,
       ),
     ]);

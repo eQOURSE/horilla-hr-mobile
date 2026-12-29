@@ -105,6 +105,11 @@ class ApprovalsApi {
         'pending_reviews',
         (v) => ApprovalItem.fromOfficeWfh(v, selfId: selfId),
       ),
+      (
+        '/attendance/day-off-work/',
+        'pending_reviews',
+        (v) => ApprovalItem.fromDayOffWork(v, selfId: selfId),
+      ),
     ];
 
     // One unavailable source must not blank the others -- but if every one
@@ -251,6 +256,12 @@ class ApprovalsApi {
           await _send(
             'POST',
             '/attendance/office-wfh/$id/',
+            data: {'decision': approve ? 'approve' : 'reject'},
+          );
+        case ApprovalKind.dayOffWork:
+          await _send(
+            'POST',
+            '/attendance/day-off-work/$id/',
             data: {'decision': approve ? 'approve' : 'reject'},
           );
         case ApprovalKind.wfhCheckout:
