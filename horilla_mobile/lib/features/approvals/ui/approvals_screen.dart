@@ -215,6 +215,51 @@ class _ApprovalsScreenState extends ConsumerState<ApprovalsScreen> {
               ? const _AllCaughtUp(key: ValueKey('empty'))
               : const SizedBox.shrink(key: ValueKey('non-empty')),
         ),
+        if (_filter == ApprovalFilter.all ||
+            _filter == ApprovalFilter.attendance) ...[
+          const SizedBox(height: AppSpace.x12),
+          AppCard(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.x16,
+              vertical: AppSpace.x14,
+            ),
+            onTap: () => context.push('/team/time-review'),
+            child: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: AppColors.brandTint,
+                    borderRadius: BorderRadius.circular(AppRadii.iconTile),
+                  ),
+                  child: const Icon(
+                    Icons.schedule_outlined,
+                    size: 18,
+                    color: AppColors.brandTintInk,
+                  ),
+                ),
+                const SizedBox(width: AppSpace.x12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Early check-in & overtime log',
+                        style: AppText.cardTitle.copyWith(fontSize: 14),
+                      ),
+                      Text(
+                        'Compare shift vs logged hours and past decisions',
+                        style: AppText.meta,
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right, color: AppColors.ink4),
+              ],
+            ),
+          ),
+        ],
       ],
     );
   }

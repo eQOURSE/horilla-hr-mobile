@@ -30,6 +30,8 @@ enum ApprovalKind {
   attendance('Attendance fix', ApprovalFilter.attendance),
   shortBreak('Short break', ApprovalFilter.attendance),
   wfhCheckout('WFH checkout', ApprovalFilter.attendance),
+  earlyCheckIn('Early check-in', ApprovalFilter.attendance),
+  overtimeReview('Overtime review', ApprovalFilter.attendance),
   shift('Shift change', ApprovalFilter.workType),
   workType('Work type', ApprovalFilter.workType),
   flexibleWfh('Flexible WFH', ApprovalFilter.workType),
@@ -357,6 +359,39 @@ class ApprovalItem {
     );
   }
 
+  static ApprovalItem? fromWebTimeReview(Object? v, {required int selfId}) {
+    if (v is! Map<String, dynamic>) return null;
+    if ('${v['status'] ?? 'pending'}'.toLowerCase() != 'pending') return null;
+    final employeeId = _int(v['employee_id']);
+    if (employeeId != 0 && employeeId == selfId) return null;
+
+    final isOvertime = '${v['kind'] ?? ''}'.toLowerCase() == 'overtime';
+    final kind = isOvertime
+        ? ApprovalKind.overtimeReview
+        : ApprovalKind.earlyCheckIn;
+    final date = _date(v['date']);
+    final clockIn = _hm(v['clock_in']);
+    final clockOut = _hm(v['clock_out']);
+    final delta = _text(v['delta_label']);
+    final shiftStart = _hm(v['shift_start']) ?? '09:30';
+    final shiftEnd = _hm(v['shift_end']) ?? '18:45';
+    final window = clockIn != null ? '$clockIn–${clockOut ?? '…'}' : null;
+
+    return ApprovalItem(
+      kind: kind,
+      id: _int(v['id']),
+      employeeId: employeeId,
+      name: _text(v['employee_name']) ?? _flatName(v),
+      ask: [if (date != null) _day.format(date), ?window].join(' · '),
+      reason:
+          delta ??
+          (isOvertime
+              ? 'Logged checkout after $shiftEnd'
+              : 'Checked in before $shiftStart'),
+      submitted: date,
+    );
+  }
+
   static final _timeFmt = DateFormat('d MMM, h:mm a');
   static final _shortTimeFmt = DateFormat('h:mm a');
 
@@ -488,6 +523,8 @@ class PendingApprovals {
     'flexible_wfh': ApprovalKind.flexibleWfh,
     'office_wfh': ApprovalKind.officeWfh,
     'day_off_work': ApprovalKind.dayOffWork,
+    'early_checkin': ApprovalKind.earlyCheckIn,
+    'overtime_review': ApprovalKind.overtimeReview,
     'wfh_checkout': ApprovalKind.wfhCheckout,
     'shift': ApprovalKind.shift,
     'work_type': ApprovalKind.workType,

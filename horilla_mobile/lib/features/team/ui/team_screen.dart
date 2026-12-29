@@ -12,6 +12,7 @@ import '../../../shared/widgets/app_top_bar.dart';
 import '../../../shared/widgets/empty_state_illustration.dart';
 import '../../../shared/widgets/error_state_card.dart';
 import '../../../shared/widgets/pressable.dart';
+import '../../approvals/data/approval_models.dart';
 import '../../approvals/data/approvals_controller.dart';
 import '../../employee/data/employee_models.dart';
 import '../../employee/ui/directory_screen.dart';
@@ -106,17 +107,32 @@ class TeamScreen extends ConsumerWidget {
   }
 }
 
-class _TeamBody extends StatelessWidget {
+class _TeamBody extends ConsumerWidget {
   const _TeamBody({required this.team});
 
   final TeamToday team;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final timePending =
+        ref
+            .watch(approvalsProvider)
+            .value
+            ?.items
+            .where(
+              (i) =>
+                  i.kind == ApprovalKind.earlyCheckIn ||
+                  i.kind == ApprovalKind.overtimeReview,
+            )
+            .length ??
+        0;
+
     if (team.members.isEmpty) {
       return ListView(
         padding: const EdgeInsets.all(AppSpace.screen),
         children: [
+          _TimeReviewShortcut(pendingCount: timePending),
+          const SizedBox(height: AppSpace.x12),
           AppCard(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -179,6 +195,8 @@ class _TeamBody extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: AppSpace.x12),
+        _TimeReviewShortcut(pendingCount: timePending),
         const SizedBox(height: AppSpace.x20),
         const SectionHeader(title: 'Today'),
         const SizedBox(height: AppSpace.x10),
@@ -198,6 +216,68 @@ class _TeamBody extends StatelessWidget {
           _ClashCard(team: team),
         ],
       ],
+    );
+  }
+}
+
+class _TimeReviewShortcut extends StatelessWidget {
+  const _TimeReviewShortcut({required this.pendingCount});
+
+  final int pendingCount;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Early check-in & overtime review',
+      excludeSemantics: true,
+      child: AppCard(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.x16,
+          vertical: AppSpace.x14,
+        ),
+        onTap: () => context.push('/team/time-review'),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: AppColors.brandTint,
+                borderRadius: BorderRadius.circular(AppRadii.iconTile),
+              ),
+              child: const Icon(
+                Icons.schedule_outlined,
+                color: AppColors.brandTintInk,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: AppSpace.x12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Early & overtime review',
+                    style: AppText.cardTitle.copyWith(fontSize: 14.5),
+                  ),
+                  Text(
+                    pendingCount > 0
+                        ? '$pendingCount shift exception${pendingCount == 1 ? '' : 's'} waiting'
+                        : 'Shift vs logged check-in & overtime',
+                    style: AppText.meta,
+                  ),
+                ],
+              ),
+            ),
+            if (pendingCount > 0) ...[
+              StatusChip('$pendingCount', tone: StatusTone.warning),
+              const SizedBox(width: AppSpace.x6),
+            ],
+            const Icon(Icons.chevron_right, color: AppColors.ink4),
+          ],
+        ),
+      ),
     );
   }
 }
