@@ -63,6 +63,7 @@ final List<(String name, String path, Object? extra)> _shots = [
   ('helpdesk-detail', '/requests/helpdesk/104', null),
   ('flexible-wfh', '/requests/flexible-wfh', null),
   ('office-wfh', '/requests/office-wfh', null),
+  ('day-off-work', '/requests/day-off-work', null),
   ('approvals', '/team/approvals', null),
   ('approvals-attendance', '/team/approvals', null),
   ('me', '/me', null),
@@ -101,6 +102,65 @@ ApiClient _buildPreviewApiClient() {
       onRequest: (options, handler) {
         final path = options.path;
         if (path == '/helpdesk/support/') {
+          if (options.path == '/attendance/day-off-work/') {
+            handler.resolve(
+              Response<Map<String, dynamic>>(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'portions': {'half': 'Half day', 'full': 'Full day'},
+                  'can_review': true,
+                  'requests': [
+                    {
+                      'id': 41,
+                      'employee_id': 1,
+                      'employee_name': 'Aarav Verma',
+                      'day': '2026-12-13',
+                      'portion': 'full',
+                      'portion_label': 'Full day',
+                      'starts_at': '09:30',
+                      'ends_at': '18:30',
+                      'reason':
+                          'Release cutover monitoring and QA verification',
+                      'status': 'approved',
+                      'status_label': 'Approved',
+                      'leave_credited_at': '2026-12-13T19:00:00Z',
+                    },
+                    {
+                      'id': 42,
+                      'employee_id': 1,
+                      'employee_name': 'Aarav Verma',
+                      'day': '2026-12-27',
+                      'portion': 'half',
+                      'portion_label': 'Half day',
+                      'starts_at': '09:30',
+                      'ends_at': '13:30',
+                      'reason': 'Year-end client onboarding checklist',
+                      'status': 'pending',
+                      'status_label': 'Pending',
+                      'leave_credited_at': null,
+                    },
+                  ],
+                  'pending_reviews': [
+                    {
+                      'id': 43,
+                      'employee_id': 9,
+                      'employee_name': 'Neha Gupta',
+                      'day': '2026-12-27',
+                      'portion': 'half',
+                      'portion_label': 'Half day',
+                      'starts_at': '10:00',
+                      'ends_at': '14:00',
+                      'reason': 'Sunday support desk coverage',
+                      'status': 'pending',
+                      'status_label': 'Pending',
+                    },
+                  ],
+                },
+              ),
+            );
+            return;
+          }
           if (options.path == '/attendance/office-wfh/') {
             handler.resolve(
               Response<Map<String, dynamic>>(
@@ -592,6 +652,65 @@ ApiClient _buildPreviewApiClient() {
             path == '/attendance/short-breaks/') {
           final now = DateTime.now();
           final today = DateTime(now.year, now.month, now.day);
+          if (options.path == '/attendance/day-off-work/') {
+            handler.resolve(
+              Response<Map<String, dynamic>>(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'portions': {'half': 'Half day', 'full': 'Full day'},
+                  'can_review': true,
+                  'requests': [
+                    {
+                      'id': 41,
+                      'employee_id': 1,
+                      'employee_name': 'Aarav Verma',
+                      'day': '2026-12-13',
+                      'portion': 'full',
+                      'portion_label': 'Full day',
+                      'starts_at': '09:30',
+                      'ends_at': '18:30',
+                      'reason':
+                          'Release cutover monitoring and QA verification',
+                      'status': 'approved',
+                      'status_label': 'Approved',
+                      'leave_credited_at': '2026-12-13T19:00:00Z',
+                    },
+                    {
+                      'id': 42,
+                      'employee_id': 1,
+                      'employee_name': 'Aarav Verma',
+                      'day': '2026-12-27',
+                      'portion': 'half',
+                      'portion_label': 'Half day',
+                      'starts_at': '09:30',
+                      'ends_at': '13:30',
+                      'reason': 'Year-end client onboarding checklist',
+                      'status': 'pending',
+                      'status_label': 'Pending',
+                      'leave_credited_at': null,
+                    },
+                  ],
+                  'pending_reviews': [
+                    {
+                      'id': 43,
+                      'employee_id': 9,
+                      'employee_name': 'Neha Gupta',
+                      'day': '2026-12-27',
+                      'portion': 'half',
+                      'portion_label': 'Half day',
+                      'starts_at': '10:00',
+                      'ends_at': '14:00',
+                      'reason': 'Sunday support desk coverage',
+                      'status': 'pending',
+                      'status_label': 'Pending',
+                    },
+                  ],
+                },
+              ),
+            );
+            return;
+          }
           if (options.path == '/attendance/office-wfh/') {
             handler.resolve(
               Response<Map<String, dynamic>>(
@@ -929,6 +1048,64 @@ ApiClient _buildPreviewApiClient() {
                         .toUtc()
                         .toIso8601String(),
                     'status': 'pending',
+                  },
+                ],
+              },
+            ),
+          );
+          return;
+        }
+        if (options.path == '/attendance/day-off-work/') {
+          handler.resolve(
+            Response<Map<String, dynamic>>(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'portions': {'half': 'Half day', 'full': 'Full day'},
+                'can_review': true,
+                'requests': [
+                  {
+                    'id': 41,
+                    'employee_id': 1,
+                    'employee_name': 'Aarav Verma',
+                    'day': '2026-12-13',
+                    'portion': 'full',
+                    'portion_label': 'Full day',
+                    'starts_at': '09:30',
+                    'ends_at': '18:30',
+                    'reason': 'Release cutover monitoring and QA verification',
+                    'status': 'approved',
+                    'status_label': 'Approved',
+                    'leave_credited_at': '2026-12-13T19:00:00Z',
+                  },
+                  {
+                    'id': 42,
+                    'employee_id': 1,
+                    'employee_name': 'Aarav Verma',
+                    'day': '2026-12-27',
+                    'portion': 'half',
+                    'portion_label': 'Half day',
+                    'starts_at': '09:30',
+                    'ends_at': '13:30',
+                    'reason': 'Year-end client onboarding checklist',
+                    'status': 'pending',
+                    'status_label': 'Pending',
+                    'leave_credited_at': null,
+                  },
+                ],
+                'pending_reviews': [
+                  {
+                    'id': 43,
+                    'employee_id': 9,
+                    'employee_name': 'Neha Gupta',
+                    'day': '2026-12-27',
+                    'portion': 'half',
+                    'portion_label': 'Half day',
+                    'starts_at': '10:00',
+                    'ends_at': '14:00',
+                    'reason': 'Sunday support desk coverage',
+                    'status': 'pending',
+                    'status_label': 'Pending',
                   },
                 ],
               },
