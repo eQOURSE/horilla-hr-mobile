@@ -296,6 +296,16 @@ class _RequestsScreenState extends ConsumerState<RequestsScreen> {
                     ],
                     const SizedBox(height: AppSpace.x10),
                     _CreateOption(
+                      icon: Icons.event_available_outlined,
+                      title: 'Work on a day off',
+                      subtitle: 'Sunday or holiday · +1 Casual Leave',
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        context.push('/requests/day-off-work');
+                      },
+                    ),
+                    const SizedBox(height: AppSpace.x10),
+                    _CreateOption(
                       icon: Icons.coffee_outlined,
                       title: 'Short break',
                       subtitle: 'Request a break outside lunch',

@@ -38,6 +38,7 @@ import '../../features/payroll/ui/payslips_screen.dart';
 import '../../features/performance/ui/performance_screen.dart';
 import '../../features/requests/data/helpdesk_models.dart';
 import '../../features/requests/ui/asset_request_screen.dart';
+import '../../features/requests/ui/day_off_work_screen.dart';
 import '../../features/requests/ui/flexible_wfh_screen.dart';
 import '../../features/requests/ui/helpdesk_screen.dart';
 import '../../features/requests/ui/office_wfh_screen.dart';
@@ -316,6 +317,11 @@ GoRouter buildRouter({
                     path: 'office-wfh',
                     pageBuilder: (context, state) =>
                         _fadeSlidePage(state, const OfficeWfhScreen()),
+                  ),
+                  GoRoute(
+                    path: 'day-off-work',
+                    pageBuilder: (context, state) =>
+                        _fadeSlidePage(state, const DayOffWorkScreen()),
                   ),
                   GoRoute(
                     path: 'short-breaks',
