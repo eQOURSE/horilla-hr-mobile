@@ -110,6 +110,11 @@ class ApprovalsApi {
         'pending_reviews',
         (v) => ApprovalItem.fromDayOffWork(v, selfId: selfId),
       ),
+      (
+        '/attendance/web-time-review/',
+        'pending_reviews',
+        (v) => ApprovalItem.fromWebTimeReview(v, selfId: selfId),
+      ),
     ];
 
     // One unavailable source must not blank the others -- but if every one
@@ -264,6 +269,13 @@ class ApprovalsApi {
             '/attendance/day-off-work/$id/',
             data: {'decision': approve ? 'approve' : 'reject'},
           );
+        case ApprovalKind.earlyCheckIn:
+        case ApprovalKind.overtimeReview:
+          await _send(
+            'POST',
+            '/attendance/web-time-review/$id/',
+            data: {'decision': approve ? 'approved' : 'rejected'},
+          );
         case ApprovalKind.wfhCheckout:
           await _send(
             'POST',
@@ -316,6 +328,23 @@ class ApprovalsApi {
       if (body['status'] == 'failed') {
         throw const ApiUnknown('The server did not accept that decision.');
       }
+    }
+  }
+
+  Future<Map<String, dynamic>> fetchWebTimeReviews() async {
+    final body = await _get('/attendance/web-time-review/', const {});
+    return body is Map<String, dynamic> ? body : const {};
+  }
+
+  Future<void> decideWebTimeReview(int id, String decision) async {
+    try {
+      await _send(
+        'POST',
+        '/attendance/web-time-review/$id/',
+        data: {'decision': decision},
+      );
+    } on ApiFailure catch (f) {
+      throw _explain(f);
     }
   }
 

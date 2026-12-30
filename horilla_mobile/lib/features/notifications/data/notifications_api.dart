@@ -170,6 +170,11 @@ String? resolveNotificationRoute(String? redirect) {
   if (path.startsWith('/attendance/day-off-work')) {
     return '/requests/day-off-work';
   }
+  if (path.startsWith('/attendance/time-review') ||
+      path.startsWith('/attendance/web-time-review') ||
+      path.startsWith('/web-time-review')) {
+    return '/team/time-review';
+  }
   if (path.startsWith('/attendance/short-breaks')) {
     return '/requests/short-breaks';
   }

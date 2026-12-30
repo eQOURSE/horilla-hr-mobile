@@ -396,6 +396,69 @@ class _PreviewApprovalsApi extends ApprovalsApi {
     required int selfId,
     String? currencySymbol,
   }) async => _sampleApprovals;
+
+  @override
+  Future<Map<String, dynamic>> fetchWebTimeReviews() async => {
+    'can_review': true,
+    'summary': {'pending': 2, 'early': 1, 'overtime': 1},
+    'reviews': [
+      {
+        'id': 71,
+        'employee_id': 9,
+        'employee_name': 'Neha Gupta',
+        'date': '2026-12-28',
+        'kind': 'early',
+        'kind_label': 'Early check-in',
+        'status': 'pending',
+        'status_label': 'Pending',
+        'shift_start': '09:30',
+        'shift_end': '18:45',
+        'clock_in': '08:55',
+        'clock_out': '18:10',
+        'early_minutes': 35,
+        'delta_label': '35m early · 08:55 vs 09:30',
+      },
+      {
+        'id': 72,
+        'employee_id': 11,
+        'employee_name': 'Arun Menon',
+        'date': '2026-12-28',
+        'kind': 'overtime',
+        'kind_label': 'Overtime',
+        'status': 'pending',
+        'status_label': 'Pending',
+        'shift_start': '09:30',
+        'shift_end': '18:45',
+        'clock_in': '09:28',
+        'clock_out': '20:00',
+        'overtime': '01:15',
+        'overtime_seconds': 4500,
+        'delta_label': '+1h 15m OT · 20:00 vs 18:45',
+      },
+      {
+        'id': 70,
+        'employee_id': 12,
+        'employee_name': 'Priya Nair',
+        'date': '2026-12-26',
+        'kind': 'overtime',
+        'kind_label': 'Overtime',
+        'status': 'approved',
+        'status_label': 'Approved',
+        'shift_start': '09:30',
+        'shift_end': '18:45',
+        'clock_in': '09:31',
+        'clock_out': '19:35',
+        'overtime': '00:50',
+        'overtime_seconds': 3000,
+        'delta_label': '+50m OT · 19:35 vs 18:45',
+        'reviewed_by': 'Nisha Prakash',
+        'reviewed_at': '2026-12-27T10:15:00Z',
+      },
+    ],
+  };
+
+  @override
+  Future<void> decideWebTimeReview(int id, String decision) async {}
 }
 
 TeamToday _sampleTeam() {
