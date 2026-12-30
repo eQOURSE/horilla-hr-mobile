@@ -380,15 +380,25 @@ class MainActivity : FlutterFragmentActivity() {
         file,
     )
 
+    private fun mimeTypeFor(fileName: String): String {
+        val lower = fileName.lowercase()
+        return when {
+            lower.endsWith(".xlsx") -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            lower.endsWith(".pdf") -> "application/pdf"
+            else -> "*/*"
+        }
+    }
+
     private fun savePdfToDownloads(source: File, fileName: String): String {
         if (!source.exists()) {
-            throw IllegalStateException("Source PDF file does not exist.")
+            throw IllegalStateException("Source file does not exist.")
         }
+        val mime = mimeTypeFor(fileName)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, fileName)
-                put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
+                put(MediaStore.Downloads.MIME_TYPE, mime)
                 put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
                 put(MediaStore.Downloads.IS_PENDING, 1)
             }
@@ -421,12 +431,13 @@ class MainActivity : FlutterFragmentActivity() {
     private fun openPdfFile(file: File): Boolean {
         if (!file.exists()) return false
         val uri = contentUriFor(file)
+        val mime = mimeTypeFor(file.name)
         val viewIntent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/pdf")
+            setDataAndType(uri, mime)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            clipData = ClipData.newRawUri("Payslip PDF", uri)
+            clipData = ClipData.newRawUri("Document", uri)
         }
-        val chooser = Intent.createChooser(viewIntent, "Open payslip PDF")
+        val chooser = Intent.createChooser(viewIntent, "Open document")
         return if (viewIntent.resolveActivity(packageManager) != null) {
             startActivity(chooser)
             true
@@ -437,11 +448,12 @@ class MainActivity : FlutterFragmentActivity() {
 
     private fun sharePdfFile(file: File, subject: String) {
         if (!file.exists()) {
-            throw IllegalStateException("Source PDF file does not exist.")
+            throw IllegalStateException("Source file does not exist.")
         }
         val uri = contentUriFor(file)
+        val mime = mimeTypeFor(file.name)
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
-            type = "application/pdf"
+            type = mime
             putExtra(Intent.EXTRA_STREAM, uri)
             putExtra(Intent.EXTRA_SUBJECT, subject)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
