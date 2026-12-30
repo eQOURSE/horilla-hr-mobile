@@ -18,8 +18,9 @@ import '../../../shared/widgets/pressable.dart';
 import '../../../shared/widgets/toast.dart';
 import '../data/performance_api.dart';
 import '../data/performance_models.dart';
+import 'report_cards_section.dart';
 
-enum _DailySection { myDay, actions, team }
+enum _DailySection { myDay, actions, team, cards }
 
 class DailyWorkPanel extends ConsumerStatefulWidget {
   const DailyWorkPanel({super.key, required this.data});
@@ -140,39 +141,42 @@ class _DailyWorkPanelState extends ConsumerState<DailyWorkPanel> {
           ),
         ),
         const SizedBox(height: AppSpace.x12),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
+        Wrap(
+          spacing: AppSpace.x8,
+          runSpacing: AppSpace.x8,
+          children: [
+            AppFilterChip(
+              label: 'My report (${data.totalTasks})',
+              selected: _section == _DailySection.myDay,
+              onTap: () => setState(() => _section = _DailySection.myDay),
+            ),
+            AppFilterChip(
+              label: 'Pending work ($actionCount)',
+              selected: _section == _DailySection.actions,
+              onTap: () => setState(() => _section = _DailySection.actions),
+            ),
+            if (data.canReviewTeam)
               AppFilterChip(
-                label: 'My report (${data.totalTasks})',
-                selected: _section == _DailySection.myDay,
-                onTap: () => setState(() => _section = _DailySection.myDay),
+                label: 'Team (${data.teamReports.length})',
+                selected: _section == _DailySection.team,
+                onTap: () => setState(() => _section = _DailySection.team),
               ),
-              const SizedBox(width: AppSpace.x8),
-              AppFilterChip(
-                label: 'Pending work ($actionCount)',
-                selected: _section == _DailySection.actions,
-                onTap: () => setState(() => _section = _DailySection.actions),
-              ),
-              if (data.canReviewTeam) ...[
-                const SizedBox(width: AppSpace.x8),
-                AppFilterChip(
-                  label: 'Team (${data.teamReports.length})',
-                  selected: _section == _DailySection.team,
-                  onTap: () => setState(() => _section = _DailySection.team),
-                ),
-              ],
-            ],
-          ),
+            AppFilterChip(
+              label: 'Report cards',
+              selected: _section == _DailySection.cards,
+              onTap: () => setState(() => _section = _DailySection.cards),
+            ),
+          ],
         ),
         const SizedBox(height: AppSpace.x14),
         if (_section == _DailySection.myDay) ...[
           _buildMyDay(data),
         ] else if (_section == _DailySection.actions) ...[
           _buildActions(data),
-        ] else ...[
+        ] else if (_section == _DailySection.team) ...[
           _buildTeam(data),
+        ] else ...[
+          const ReportCardsSection(),
         ],
       ],
     );

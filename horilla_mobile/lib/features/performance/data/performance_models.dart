@@ -673,3 +673,266 @@ class PerformanceOverview {
 
   int get upcomingMeetingsCount => meetings.where((m) => m.isUpcoming).length;
 }
+
+class DailyWorkReviewEntry {
+  const DailyWorkReviewEntry({
+    required this.reviewer,
+    required this.role,
+    required this.rating,
+    this.ratingLabel = '',
+    this.feedback = '',
+    this.recordedAt,
+  });
+
+  final String reviewer;
+  final String role;
+  final int rating;
+  final String ratingLabel;
+  final String feedback;
+  final DateTime? recordedAt;
+
+  static DailyWorkReviewEntry? fromJson(Object? raw) {
+    if (raw is! Map<String, dynamic>) return null;
+    final rating = _asInt(raw['rating']);
+    if (rating == null) return null;
+    return DailyWorkReviewEntry(
+      reviewer: _asString(raw['reviewer'], 'Reviewer'),
+      role: _asString(raw['role'], 'Manager'),
+      rating: rating,
+      ratingLabel: _asString(raw['rating_label']),
+      feedback: _asString(raw['feedback']),
+      recordedAt: _asDate(raw['recorded_at']),
+    );
+  }
+}
+
+class DailyWorkReportCardDay {
+  const DailyWorkReportCardDay({
+    required this.id,
+    required this.day,
+    required this.complete,
+    required this.pending,
+    required this.percent,
+    this.score,
+    this.document = '',
+    this.reviews = const [],
+    this.tasks = const [],
+  });
+
+  final int id;
+  final String day;
+  final int complete;
+  final int pending;
+  final int percent;
+  final double? score;
+  final String document;
+  final List<DailyWorkReviewEntry> reviews;
+  final List<DailyWorkTaskItem> tasks;
+
+  static DailyWorkReportCardDay? fromJson(Object? raw) {
+    if (raw is! Map<String, dynamic>) return null;
+    final id = _asInt(raw['id']);
+    final day = _asString(raw['day']);
+    if (id == null || day.isEmpty) return null;
+    final rawScore = raw['score'];
+    return DailyWorkReportCardDay(
+      id: id,
+      day: day,
+      complete: _asInt(raw['complete']) ?? 0,
+      pending: _asInt(raw['pending']) ?? 0,
+      percent: (_asInt(raw['percent']) ?? 0).clamp(0, 100),
+      score: rawScore is num ? rawScore.toDouble() : null,
+      document: _asString(raw['document']),
+      reviews: raw['reviews'] is List
+          ? (raw['reviews'] as List)
+                .map(DailyWorkReviewEntry.fromJson)
+                .whereType<DailyWorkReviewEntry>()
+                .toList(growable: false)
+          : const [],
+      tasks: raw['tasks'] is List
+          ? (raw['tasks'] as List)
+                .map(DailyWorkTaskItem.fromJson)
+                .whereType<DailyWorkTaskItem>()
+                .toList(growable: false)
+          : const [],
+    );
+  }
+}
+
+class DailyWorkReportCardSummary {
+  const DailyWorkReportCardSummary({
+    required this.days,
+    required this.total,
+    required this.complete,
+    required this.pending,
+    required this.reviews,
+    required this.ratedDays,
+    this.average,
+  });
+
+  final int days;
+  final int total;
+  final int complete;
+  final int pending;
+  final int reviews;
+  final int ratedDays;
+  final double? average;
+
+  static DailyWorkReportCardSummary fromJson(Object? raw) {
+    if (raw is! Map<String, dynamic>) {
+      return const DailyWorkReportCardSummary(
+        days: 0,
+        total: 0,
+        complete: 0,
+        pending: 0,
+        reviews: 0,
+        ratedDays: 0,
+      );
+    }
+    final avg = raw['average'];
+    return DailyWorkReportCardSummary(
+      days: _asInt(raw['days']) ?? 0,
+      total: _asInt(raw['total']) ?? 0,
+      complete: _asInt(raw['complete']) ?? 0,
+      pending: _asInt(raw['pending']) ?? 0,
+      reviews: _asInt(raw['reviews']) ?? 0,
+      ratedDays: _asInt(raw['rated_days']) ?? 0,
+      average: avg is num ? avg.toDouble() : null,
+    );
+  }
+}
+
+class DailyWorkLeaderboardRow {
+  const DailyWorkLeaderboardRow({
+    required this.employeeId,
+    required this.employeeName,
+    required this.average,
+    required this.ratedDays,
+    required this.complete,
+    required this.pending,
+  });
+
+  final int employeeId;
+  final String employeeName;
+  final double average;
+  final int ratedDays;
+  final int complete;
+  final int pending;
+
+  static DailyWorkLeaderboardRow? fromJson(Object? raw) {
+    if (raw is! Map<String, dynamic>) return null;
+    final id = _asInt(raw['employee_id']);
+    final avg = raw['average'];
+    if (id == null || avg is! num) return null;
+    return DailyWorkLeaderboardRow(
+      employeeId: id,
+      employeeName: _asString(raw['employee_name'], 'Employee'),
+      average: avg.toDouble(),
+      ratedDays: _asInt(raw['rated_days']) ?? 0,
+      complete: _asInt(raw['complete']) ?? 0,
+      pending: _asInt(raw['pending']) ?? 0,
+    );
+  }
+}
+
+class DailyWorkTeamSummaryRow {
+  const DailyWorkTeamSummaryRow({
+    required this.name,
+    required this.complete,
+    required this.pending,
+    required this.total,
+    required this.ratedDays,
+    this.average,
+  });
+
+  final String name;
+  final int complete;
+  final int pending;
+  final int total;
+  final int ratedDays;
+  final double? average;
+
+  static DailyWorkTeamSummaryRow? fromJson(Object? raw) {
+    if (raw is! Map<String, dynamic>) return null;
+    final avg = raw['average'];
+    return DailyWorkTeamSummaryRow(
+      name: _asString(raw['name'], 'Team'),
+      complete: _asInt(raw['complete']) ?? 0,
+      pending: _asInt(raw['pending']) ?? 0,
+      total: _asInt(raw['total']) ?? 0,
+      ratedDays: _asInt(raw['rated_days']) ?? 0,
+      average: avg is num ? avg.toDouble() : null,
+    );
+  }
+}
+
+class DailyWorkReportCardsData {
+  const DailyWorkReportCardsData({
+    required this.period,
+    required this.start,
+    required this.end,
+    required this.companyAccess,
+    required this.groupLabel,
+    required this.subject,
+    required this.summary,
+    this.people = const [],
+    this.cards = const [],
+    this.leaderboard = const [],
+    this.teams = const [],
+  });
+
+  final String period;
+  final String start;
+  final String end;
+  final bool companyAccess;
+  final String groupLabel;
+  final DailyWorkPerson subject;
+  final List<DailyWorkPerson> people;
+  final DailyWorkReportCardSummary summary;
+  final List<DailyWorkReportCardDay> cards;
+  final List<DailyWorkLeaderboardRow> leaderboard;
+  final List<DailyWorkTeamSummaryRow> teams;
+
+  static DailyWorkReportCardsData? fromJson(Object? raw) {
+    if (raw is! Map<String, dynamic>) return null;
+    final start = _asString(raw['start']);
+    final end = _asString(raw['end']);
+    if (start.isEmpty || end.isEmpty) return null;
+    final subject =
+        DailyWorkPerson.fromJson(raw['subject']) ??
+        const DailyWorkPerson(id: 0, name: 'Employee');
+    return DailyWorkReportCardsData(
+      period: _asString(raw['period'], 'latest'),
+      start: start,
+      end: end,
+      companyAccess: raw['company_access'] == true,
+      groupLabel: _asString(raw['group_label'], 'My team'),
+      subject: subject,
+      people: raw['people'] is List
+          ? (raw['people'] as List)
+                .map(DailyWorkPerson.fromJson)
+                .whereType<DailyWorkPerson>()
+                .toList(growable: false)
+          : const [],
+      summary: DailyWorkReportCardSummary.fromJson(raw['summary']),
+      cards: raw['cards'] is List
+          ? (raw['cards'] as List)
+                .map(DailyWorkReportCardDay.fromJson)
+                .whereType<DailyWorkReportCardDay>()
+                .toList(growable: false)
+          : const [],
+      leaderboard: raw['leaderboard'] is List
+          ? (raw['leaderboard'] as List)
+                .map(DailyWorkLeaderboardRow.fromJson)
+                .whereType<DailyWorkLeaderboardRow>()
+                .toList(growable: false)
+          : const [],
+      teams: raw['teams'] is List
+          ? (raw['teams'] as List)
+                .map(DailyWorkTeamSummaryRow.fromJson)
+                .whereType<DailyWorkTeamSummaryRow>()
+                .toList(growable: false)
+          : const [],
+    );
+  }
+}

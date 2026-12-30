@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -282,6 +284,60 @@ class PerformanceApi {
     }
   }
 
+  Future<DailyWorkReportCardsData?> fetchDailyWorkReportCards({
+    String period = 'latest',
+    String? start,
+    String? end,
+    int? employeeId,
+  }) async {
+    try {
+      final response = await _dio.get<dynamic>(
+        '/pms/daily-work/report-cards/',
+        queryParameters: {
+          'period': period,
+          if (start != null && start.isNotEmpty) 'start': start,
+          if (end != null && end.isNotEmpty) 'end': end,
+          'employee': ?employeeId,
+        },
+      );
+      return DailyWorkReportCardsData.fromJson(response.data);
+    } on DioException catch (e) {
+      final failure = e.error;
+      if (failure is ApiNotFound) return null;
+      throw failure is ApiFailure ? failure : const ApiUnknown();
+    }
+  }
+
+  Future<Uint8List> exportDailyWorkReportCard({
+    String period = 'latest',
+    String? start,
+    String? end,
+    int? employeeId,
+    required String exportFormat,
+  }) async {
+    try {
+      final response = await _dio.get<List<int>>(
+        '/pms/daily-work/report-cards/export/',
+        queryParameters: {
+          'period': period,
+          if (start != null && start.isNotEmpty) 'start': start,
+          if (end != null && end.isNotEmpty) 'end': end,
+          'employee': ?employeeId,
+          'export_format': exportFormat,
+        },
+        options: Options(responseType: ResponseType.bytes),
+      );
+      final bytes = response.data;
+      if (bytes == null || bytes.isEmpty) {
+        throw const ApiUnknown('Report export returned an empty file.');
+      }
+      return Uint8List.fromList(bytes);
+    } on DioException catch (e) {
+      final failure = e.error;
+      throw failure is ApiFailure ? failure : const ApiUnknown();
+    }
+  }
+
   Future<PerformanceOverview> fetchOverview({String? dailyWorkDay}) async {
     // Load each section independently so a permission-restricted sub-endpoint
     // does not hide the rest of the Performance hub, while still surfacing a
@@ -353,6 +409,58 @@ class PerformanceDayNotifier extends Notifier<String?> {
 
   void setDay(String? day) => state = day;
 }
+
+class ReportCardsFilter {
+  const ReportCardsFilter({
+    this.period = 'latest',
+    this.start,
+    this.end,
+    this.employeeId,
+  });
+
+  final String period;
+  final String? start;
+  final String? end;
+  final int? employeeId;
+
+  ReportCardsFilter copyWith({
+    String? period,
+    String? start,
+    String? end,
+    int? employeeId,
+    bool clearDates = false,
+  }) => ReportCardsFilter(
+    period: period ?? this.period,
+    start: clearDates ? null : (start ?? this.start),
+    end: clearDates ? null : (end ?? this.end),
+    employeeId: employeeId ?? this.employeeId,
+  );
+}
+
+class ReportCardsFilterNotifier extends Notifier<ReportCardsFilter> {
+  @override
+  ReportCardsFilter build() => const ReportCardsFilter();
+
+  void update(ReportCardsFilter next) => state = next;
+}
+
+final reportCardsFilterProvider =
+    NotifierProvider<ReportCardsFilterNotifier, ReportCardsFilter>(
+      ReportCardsFilterNotifier.new,
+    );
+
+final dailyWorkReportCardsProvider =
+    FutureProvider.autoDispose<DailyWorkReportCardsData?>((ref) {
+      final filter = ref.watch(reportCardsFilterProvider);
+      return ref
+          .watch(performanceApiProvider)
+          .fetchDailyWorkReportCards(
+            period: filter.period,
+            start: filter.start,
+            end: filter.end,
+            employeeId: filter.employeeId,
+          );
+    });
 
 final performanceOverviewProvider = FutureProvider<PerformanceOverview>((ref) {
   final day = ref.watch(performanceDayProvider);
