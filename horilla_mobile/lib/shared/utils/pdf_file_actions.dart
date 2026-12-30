@@ -40,7 +40,10 @@ class MethodChannelPdfFileActions extends PdfFileActions {
     required Uint8List bytes,
     required String fileName,
   }) async {
-    final safeName = sanitizePdfFileName(fileName);
+    final safeName = sanitizeDocumentFileName(
+      fileName,
+      defaultExtension: 'pdf',
+    );
     final dir = await getTemporaryDirectory();
     final file = File('${dir.path}${Platform.pathSeparator}$safeName');
     await file.writeAsBytes(bytes, flush: true);
@@ -52,7 +55,10 @@ class MethodChannelPdfFileActions extends PdfFileActions {
     required String filePath,
     required String fileName,
   }) async {
-    final safeName = sanitizePdfFileName(fileName);
+    final safeName = sanitizeDocumentFileName(
+      fileName,
+      defaultExtension: 'pdf',
+    );
     final location = await _channel.invokeMethod<String>('savePdf', {
       'filePath': filePath,
       'fileName': safeName,
@@ -82,14 +88,29 @@ class MethodChannelPdfFileActions extends PdfFileActions {
   }
 }
 
-/// Ensures [raw] is a safe `.pdf` filename across Android, iOS, and desktop.
-String sanitizePdfFileName(String raw) {
+/// Ensures [raw] is a safe filename preserving `.pdf` or `.xlsx` extensions.
+String sanitizeDocumentFileName(
+  String raw, {
+  String defaultExtension = 'pdf',
+  String emptyFallback = 'report',
+}) {
   final trimmed = raw.trim().replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '-');
   final collapsed = trimmed.replaceAll(RegExp(r'-{2,}'), '-');
   final clean = collapsed.replaceAll(RegExp(r'^-+|-+$'), '');
-  final base = clean.isEmpty ? 'payslip' : clean;
-  return base.toLowerCase().endsWith('.pdf') ? base : '$base.pdf';
+  final base = clean.isEmpty ? emptyFallback : clean;
+  final lower = base.toLowerCase();
+  if (lower.endsWith('.pdf') || lower.endsWith('.xlsx')) {
+    return base;
+  }
+  return '$base.$defaultExtension';
 }
+
+/// Ensures [raw] is a safe `.pdf` filename across Android, iOS, and desktop.
+String sanitizePdfFileName(String raw) => sanitizeDocumentFileName(
+  raw,
+  defaultExtension: 'pdf',
+  emptyFallback: 'payslip',
+);
 
 final pdfFileActionsProvider = Provider<PdfFileActions>(
   (ref) => const MethodChannelPdfFileActions(),
