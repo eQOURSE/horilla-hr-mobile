@@ -18,6 +18,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/announcements/ui/announcements_screen.dart';
 import '../../features/auth/ui/sign_in_screen.dart';
 import '../../features/approvals/ui/approvals_screen.dart';
+import '../../features/approvals/ui/time_review_screen.dart';
 import '../../features/attendance/data/attendance_models.dart';
 import '../../features/attendance/ui/attendance_screen.dart';
 import '../../features/attendance/ui/correction_screen.dart';
@@ -383,6 +384,11 @@ GoRouter buildRouter({
                     path: 'approvals',
                     pageBuilder: (context, state) =>
                         _fadeSlidePage(state, const ApprovalsScreen()),
+                  ),
+                  GoRoute(
+                    path: 'time-review',
+                    pageBuilder: (context, state) =>
+                        _fadeSlidePage(state, const TimeReviewScreen()),
                   ),
                   GoRoute(
                     path: 'directory',
