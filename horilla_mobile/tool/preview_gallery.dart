@@ -69,6 +69,7 @@ final List<(String name, String path, Object? extra)> _shots = [
   ('time-review', '/team/time-review', null),
   ('me', '/me', null),
   ('performance-daily-work', '/me/performance', null),
+  ('performance-report-cards', '/me/performance', null),
   ('performance-okrs', '/me/performance', null),
   ('performance-kr-detail', '/me/performance', null),
   ('performance-feedback', '/me/performance', null),
@@ -489,6 +490,108 @@ ApiClient _buildPreviewApiClient() {
                         'id': 2,
                         'get_full_name': 'Kartik Sharma',
                       },
+                    },
+                  ],
+                },
+              ),
+            );
+            return;
+          }
+          if (options.path == '/pms/daily-work/report-cards/') {
+            handler.resolve(
+              Response<Map<String, dynamic>>(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'period': 'latest',
+                  'start': '2026-12-01',
+                  'end': '2026-12-30',
+                  'company_access': true,
+                  'group_label': 'My team',
+                  'subject': {'id': 1, 'name': 'Nisha Prakash'},
+                  'people': [
+                    {'id': 1, 'name': 'Nisha Prakash'},
+                    {'id': 2, 'name': 'Neha Gupta'},
+                    {'id': 3, 'name': 'Arun Menon'},
+                  ],
+                  'summary': {
+                    'days': 14,
+                    'total': 42,
+                    'complete': 38,
+                    'pending': 4,
+                    'reviews': 10,
+                    'rated_days': 8,
+                    'average': 4.5,
+                  },
+                  'cards': [
+                    {
+                      'id': 201,
+                      'day': '2026-12-29',
+                      'complete': 3,
+                      'pending': 0,
+                      'percent': 100,
+                      'score': 5.0,
+                      'document': '',
+                      'reviews': [
+                        {
+                          'reviewer': 'Bhavesh AI',
+                          'role': 'Manager',
+                          'rating': 5,
+                          'rating_label': 'Excellent',
+                          'feedback':
+                              'Time review & mobile rollout verified smoothly.',
+                        },
+                      ],
+                      'tasks': [
+                        {
+                          'id': 1,
+                          'segment': 'eqourse',
+                          'segment_label': 'eQOURSE',
+                          'summary': 'Shipped Update #9 Time Review',
+                          'status': 'completed',
+                          'status_label': 'Completed',
+                          'effective_status': 'Completed',
+                        },
+                      ],
+                    },
+                    {
+                      'id': 202,
+                      'day': '2026-12-28',
+                      'complete': 2,
+                      'pending': 1,
+                      'percent': 67,
+                      'score': 4.0,
+                      'document': '',
+                      'reviews': const [],
+                      'tasks': const [],
+                    },
+                  ],
+                  'leaderboard': [
+                    {
+                      'employee_id': 2,
+                      'employee_name': 'Neha Gupta',
+                      'average': 4.8,
+                      'rated_days': 10,
+                      'complete': 28,
+                      'pending': 1,
+                    },
+                    {
+                      'employee_id': 1,
+                      'employee_name': 'Nisha Prakash',
+                      'average': 4.5,
+                      'rated_days': 8,
+                      'complete': 38,
+                      'pending': 4,
+                    },
+                  ],
+                  'teams': [
+                    {
+                      'name': 'Bhavesh AI',
+                      'complete': 66,
+                      'pending': 5,
+                      'total': 71,
+                      'rated_days': 18,
+                      'average': 4.6,
                     },
                   ],
                 },
@@ -1148,6 +1251,108 @@ ApiClient _buildPreviewApiClient() {
             );
             return;
           }
+          if (options.path == '/pms/daily-work/report-cards/') {
+            handler.resolve(
+              Response<Map<String, dynamic>>(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'period': 'latest',
+                  'start': '2026-12-01',
+                  'end': '2026-12-30',
+                  'company_access': true,
+                  'group_label': 'My team',
+                  'subject': {'id': 1, 'name': 'Nisha Prakash'},
+                  'people': [
+                    {'id': 1, 'name': 'Nisha Prakash'},
+                    {'id': 2, 'name': 'Neha Gupta'},
+                    {'id': 3, 'name': 'Arun Menon'},
+                  ],
+                  'summary': {
+                    'days': 14,
+                    'total': 42,
+                    'complete': 38,
+                    'pending': 4,
+                    'reviews': 10,
+                    'rated_days': 8,
+                    'average': 4.5,
+                  },
+                  'cards': [
+                    {
+                      'id': 201,
+                      'day': '2026-12-29',
+                      'complete': 3,
+                      'pending': 0,
+                      'percent': 100,
+                      'score': 5.0,
+                      'document': '',
+                      'reviews': [
+                        {
+                          'reviewer': 'Bhavesh AI',
+                          'role': 'Manager',
+                          'rating': 5,
+                          'rating_label': 'Excellent',
+                          'feedback':
+                              'Time review & mobile rollout verified smoothly.',
+                        },
+                      ],
+                      'tasks': [
+                        {
+                          'id': 1,
+                          'segment': 'eqourse',
+                          'segment_label': 'eQOURSE',
+                          'summary': 'Shipped Update #9 Time Review',
+                          'status': 'completed',
+                          'status_label': 'Completed',
+                          'effective_status': 'Completed',
+                        },
+                      ],
+                    },
+                    {
+                      'id': 202,
+                      'day': '2026-12-28',
+                      'complete': 2,
+                      'pending': 1,
+                      'percent': 67,
+                      'score': 4.0,
+                      'document': '',
+                      'reviews': const [],
+                      'tasks': const [],
+                    },
+                  ],
+                  'leaderboard': [
+                    {
+                      'employee_id': 2,
+                      'employee_name': 'Neha Gupta',
+                      'average': 4.8,
+                      'rated_days': 10,
+                      'complete': 28,
+                      'pending': 1,
+                    },
+                    {
+                      'employee_id': 1,
+                      'employee_name': 'Nisha Prakash',
+                      'average': 4.5,
+                      'rated_days': 8,
+                      'complete': 38,
+                      'pending': 4,
+                    },
+                  ],
+                  'teams': [
+                    {
+                      'name': 'Bhavesh AI',
+                      'complete': 66,
+                      'pending': 5,
+                      'total': 71,
+                      'rated_days': 18,
+                      'average': 4.6,
+                    },
+                  ],
+                },
+              ),
+            );
+            return;
+          }
           if (options.path == '/pms/feedback/') {
             handler.resolve(
               Response<Map<String, dynamic>>(
@@ -1643,6 +1848,108 @@ ApiClient _buildPreviewApiClient() {
           );
           return;
         }
+        if (options.path == '/pms/daily-work/report-cards/') {
+          handler.resolve(
+            Response<Map<String, dynamic>>(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'period': 'latest',
+                'start': '2026-12-01',
+                'end': '2026-12-30',
+                'company_access': true,
+                'group_label': 'My team',
+                'subject': {'id': 1, 'name': 'Nisha Prakash'},
+                'people': [
+                  {'id': 1, 'name': 'Nisha Prakash'},
+                  {'id': 2, 'name': 'Neha Gupta'},
+                  {'id': 3, 'name': 'Arun Menon'},
+                ],
+                'summary': {
+                  'days': 14,
+                  'total': 42,
+                  'complete': 38,
+                  'pending': 4,
+                  'reviews': 10,
+                  'rated_days': 8,
+                  'average': 4.5,
+                },
+                'cards': [
+                  {
+                    'id': 201,
+                    'day': '2026-12-29',
+                    'complete': 3,
+                    'pending': 0,
+                    'percent': 100,
+                    'score': 5.0,
+                    'document': '',
+                    'reviews': [
+                      {
+                        'reviewer': 'Bhavesh AI',
+                        'role': 'Manager',
+                        'rating': 5,
+                        'rating_label': 'Excellent',
+                        'feedback':
+                            'Time review & mobile rollout verified smoothly.',
+                      },
+                    ],
+                    'tasks': [
+                      {
+                        'id': 1,
+                        'segment': 'eqourse',
+                        'segment_label': 'eQOURSE',
+                        'summary': 'Shipped Update #9 Time Review',
+                        'status': 'completed',
+                        'status_label': 'Completed',
+                        'effective_status': 'Completed',
+                      },
+                    ],
+                  },
+                  {
+                    'id': 202,
+                    'day': '2026-12-28',
+                    'complete': 2,
+                    'pending': 1,
+                    'percent': 67,
+                    'score': 4.0,
+                    'document': '',
+                    'reviews': const [],
+                    'tasks': const [],
+                  },
+                ],
+                'leaderboard': [
+                  {
+                    'employee_id': 2,
+                    'employee_name': 'Neha Gupta',
+                    'average': 4.8,
+                    'rated_days': 10,
+                    'complete': 28,
+                    'pending': 1,
+                  },
+                  {
+                    'employee_id': 1,
+                    'employee_name': 'Nisha Prakash',
+                    'average': 4.5,
+                    'rated_days': 8,
+                    'complete': 38,
+                    'pending': 4,
+                  },
+                ],
+                'teams': [
+                  {
+                    'name': 'Bhavesh AI',
+                    'complete': 66,
+                    'pending': 5,
+                    'total': 71,
+                    'rated_days': 18,
+                    'average': 4.6,
+                  },
+                ],
+              },
+            ),
+          );
+          return;
+        }
         if (options.path == '/pms/feedback/') {
           handler.resolve(
             Response<Map<String, dynamic>>(
@@ -1956,6 +2263,23 @@ void main() {
           }
         }
       }
+      if (name == 'performance-report-cards') {
+        final daily = find.textContaining('Daily Work (');
+        if (daily.evaluate().isNotEmpty) {
+          await tester.tap(daily.first);
+          for (var i = 0; i < 4; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+        }
+        final cards = find.text('Report cards');
+        if (cards.evaluate().isNotEmpty) {
+          await tester.ensureVisible(cards.first);
+          await tester.tap(cards.first);
+          for (var i = 0; i < 8; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+        }
+      }
       if (name == 'performance-kr-detail') {
         final target = find.text('Ship Mobile Update #3 (OKRs & Feedback)');
         if (target.evaluate().isNotEmpty) {
@@ -2008,6 +2332,23 @@ void main() {
         if (chip.evaluate().isNotEmpty) {
           await tester.tap(chip.first);
           for (var i = 0; i < 6; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+        }
+      }
+      if (name == 'performance-report-cards') {
+        final daily = find.textContaining('Daily Work (');
+        if (daily.evaluate().isNotEmpty) {
+          await tester.tap(daily.first);
+          for (var i = 0; i < 4; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+        }
+        final cards = find.text('Report cards');
+        if (cards.evaluate().isNotEmpty) {
+          await tester.ensureVisible(cards.first);
+          await tester.tap(cards.first);
+          for (var i = 0; i < 8; i++) {
             await tester.pump(const Duration(milliseconds: 100));
           }
         }
@@ -2065,6 +2406,23 @@ void main() {
         if (chip.evaluate().isNotEmpty) {
           await tester.tap(chip.first);
           for (var i = 0; i < 6; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+        }
+      }
+      if (name == 'performance-report-cards') {
+        final daily = find.textContaining('Daily Work (');
+        if (daily.evaluate().isNotEmpty) {
+          await tester.tap(daily.first);
+          for (var i = 0; i < 4; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+        }
+        final cards = find.text('Report cards');
+        if (cards.evaluate().isNotEmpty) {
+          await tester.ensureVisible(cards.first);
+          await tester.tap(cards.first);
+          for (var i = 0; i < 8; i++) {
             await tester.pump(const Duration(milliseconds: 100));
           }
         }

@@ -223,6 +223,9 @@ String? resolveNotificationRoute(String? redirect) {
     if (path.contains('reimburse')) return '/requests/reimburse';
     return '/requests/payslips';
   }
+  if (path.startsWith('/pms/') || path.startsWith('/daily-work')) {
+    return '/me/performance';
+  }
   if (path.startsWith('/employee/employee-profile') ||
       path.startsWith('/employee/')) {
     return '/me';
