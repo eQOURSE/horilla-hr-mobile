@@ -554,7 +554,8 @@ class _DailyWorkPanelState extends ConsumerState<DailyWorkPanel> {
                 for (final t in report.tasks) ...[
                   const SizedBox(height: AppSpace.x6),
                   Text(
-                    '• [${t.segmentLabel}] ${t.summary} (${t.effectiveStatus})',
+                    '• [${t.segmentLabel}] ${t.summary} (${t.effectiveStatus})'
+                    '${t.blockedByName != null && !t.blockerCleared ? ' · Blocked by ${t.blockedByName}' : ''}',
                     style: AppText.body.copyWith(fontSize: 13),
                   ),
                 ],
@@ -646,6 +647,21 @@ class _TaskCard extends StatelessWidget {
             const SizedBox(height: AppSpace.x4),
             Text(task.reason, style: AppText.meta),
           ],
+          if (task.blockedByName != null && task.blockedByName!.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.x8),
+            StatusChip(
+              task.blockerCleared
+                  ? 'Dependency cleared (${task.blockedByName})'
+                  : 'Blocked by ${task.blockedByName}',
+              tone: task.blockerCleared
+                  ? StatusTone.success
+                  : StatusTone.warning,
+            ),
+            if (task.blockerNote.isNotEmpty) ...[
+              const SizedBox(height: AppSpace.x4),
+              Text(task.blockerNote, style: AppText.meta),
+            ],
+          ],
           if (onMarkComplete != null) ...[
             const SizedBox(height: AppSpace.x10),
             AppButton(
@@ -674,10 +690,12 @@ class _AddDailyTaskSheetState extends ConsumerState<_AddDailyTaskSheet> {
   final _summary = TextEditingController();
   final _reason = TextEditingController();
   final _otherSegment = TextEditingController();
+  final _blockerNote = TextEditingController();
 
   late String _segment = widget.data.segments.keys.first;
   String _status = 'completed';
   late int _assignedBy = widget.data.selfId;
+  int? _blockedBy;
   bool _saving = false;
   String? _error;
 
@@ -686,7 +704,75 @@ class _AddDailyTaskSheetState extends ConsumerState<_AddDailyTaskSheet> {
     _summary.dispose();
     _reason.dispose();
     _otherSegment.dispose();
+    _blockerNote.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickBlocker(List<DailyWorkPerson> candidates) async {
+    HapticFeedback.selectionClick();
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadii.hero),
+        ),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        top: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.7,
+          ),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.x16,
+              0,
+              AppSpace.x16,
+              AppSpace.x16,
+            ),
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpace.x8),
+                child: Text(
+                  'Blocked by (optional)',
+                  style: AppText.appBarTitle.copyWith(fontSize: 18),
+                ),
+              ),
+              ListTile(
+                title: const Text('No dependency (clear)'),
+                trailing: _blockedBy == null
+                    ? const Icon(Icons.check, color: AppColors.brandStrong)
+                    : null,
+                onTap: () => Navigator.of(sheetCtx).pop(0),
+              ),
+              const Divider(height: 1, color: AppColors.line2),
+              for (final p in candidates)
+                ListTile(
+                  leading: AppAvatar.toned(name: p.name, size: 32),
+                  title: Text(p.name),
+                  trailing: p.id == _blockedBy
+                      ? const Icon(Icons.check, color: AppColors.brandStrong)
+                      : null,
+                  onTap: () => Navigator.of(sheetCtx).pop(p.id),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      if (picked == 0) {
+        _blockedBy = null;
+        _blockerNote.clear();
+      } else {
+        _blockedBy = picked;
+      }
+    });
   }
 
   Future<void> _submit() async {
@@ -714,6 +800,10 @@ class _AddDailyTaskSheetState extends ConsumerState<_AddDailyTaskSheet> {
             status: _status,
             reason: _reason.text,
             assignedBy: _assignedBy,
+            blockedBy: _status == 'completed' ? null : _blockedBy,
+            blockerNote: (_status == 'completed' || _blockedBy == null)
+                ? null
+                : _blockerNote.text,
           );
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -730,6 +820,12 @@ class _AddDailyTaskSheetState extends ConsumerState<_AddDailyTaskSheet> {
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     final assignedPerson = widget.data.people
         .where((p) => p.id == _assignedBy)
+        .firstOrNull;
+    final blockerCandidates = widget.data.people
+        .where((p) => p.id != widget.data.selfId)
+        .toList(growable: false);
+    final blockedPerson = blockerCandidates
+        .where((p) => p.id == _blockedBy)
         .firstOrNull;
 
     return SafeArea(
@@ -805,7 +901,13 @@ class _AddDailyTaskSheetState extends ConsumerState<_AddDailyTaskSheet> {
                     AppFilterChip(
                       label: entry.value,
                       selected: _status == entry.key,
-                      onTap: () => setState(() => _status = entry.key),
+                      onTap: () => setState(() {
+                        _status = entry.key;
+                        if (entry.key == 'completed') {
+                          _blockedBy = null;
+                          _blockerNote.clear();
+                        }
+                      }),
                     ),
                 ],
               ),
@@ -816,6 +918,57 @@ class _AddDailyTaskSheetState extends ConsumerState<_AddDailyTaskSheet> {
                   controller: _reason,
                   hintText: 'Why is this unfinished?',
                 ),
+                if (blockerCandidates.isNotEmpty) ...[
+                  const SizedBox(height: AppSpace.x10),
+                  Pressable(
+                    onTap: _saving
+                        ? null
+                        : () => _pickBlocker(blockerCandidates),
+                    child: Container(
+                      padding: const EdgeInsets.all(AppSpace.x14),
+                      decoration: BoxDecoration(
+                        color: AppColors.bg,
+                        borderRadius: BorderRadius.circular(AppRadii.field),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const EyebrowLabel('Blocked by (optional)'),
+                                const SizedBox(height: 2),
+                                Text(
+                                  blockedPerson?.name ?? 'No dependency',
+                                  style: AppText.cardTitle.copyWith(
+                                    fontSize: 15,
+                                    color: blockedPerson != null
+                                        ? AppColors.ink
+                                        : AppColors.ink3,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.expand_more, color: AppColors.ink3),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (blockedPerson != null) ...[
+                    const SizedBox(height: AppSpace.x6),
+                    Text(
+                      'Sends this dependency to ${blockedPerson.name}’s Pending work queue.',
+                      style: AppText.meta.copyWith(color: AppColors.warningInk),
+                    ),
+                    const SizedBox(height: AppSpace.x10),
+                    AppInsetField(
+                      label: 'What do you need from them?',
+                      controller: _blockerNote,
+                      hintText: 'Optional note for ${blockedPerson.name}',
+                    ),
+                  ],
+                ],
               ],
               if (widget.data.people.isNotEmpty) ...[
                 const SizedBox(height: AppSpace.x12),
