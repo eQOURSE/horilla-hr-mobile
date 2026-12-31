@@ -129,6 +129,13 @@ class MeScreen extends ConsumerWidget {
                           onTap: () => context.push('/me/performance'),
                         ),
                       ],
+                      if (Modules.project) ...[
+                        const Divider(height: 1, color: AppColors.line2),
+                        _Row(
+                          label: 'Projects',
+                          onTap: () => context.push('/me/projects'),
+                        ),
+                      ],
                       if (session != null && session.faceDetectionEnabled) ...[
                         const Divider(height: 1, color: AppColors.line2),
                         _Row(
