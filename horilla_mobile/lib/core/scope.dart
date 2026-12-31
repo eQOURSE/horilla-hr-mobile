@@ -42,6 +42,9 @@ abstract final class Modules {
   /// Objectives, key results, feedback, meetings.
   static const performance = true;
 
+  /// Company-scoped work projects, tasks, and updates timeline.
+  static const project = true;
+
   /// Comp-off (encashing extra hours worked). `CompensatoryLeaveRequest`
   /// exists server-side but has no REST endpoint at all -- unlike the
   /// others above, this shows up as a real card in the Leave screen,
