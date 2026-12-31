@@ -226,6 +226,13 @@ String? resolveNotificationRoute(String? redirect) {
   if (path.startsWith('/pms/') || path.startsWith('/daily-work')) {
     return '/me/performance';
   }
+  if (path.startsWith('/project/')) {
+    final projectParam = int.tryParse(uri.queryParameters['project'] ?? '');
+    if (projectParam != null && projectParam > 0) {
+      return '/me/projects/$projectParam';
+    }
+    return '/me/projects';
+  }
   if (path.startsWith('/employee/employee-profile') ||
       path.startsWith('/employee/')) {
     return '/me';

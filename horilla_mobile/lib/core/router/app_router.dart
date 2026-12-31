@@ -37,6 +37,8 @@ import '../../features/notifications/ui/notifications_screen.dart';
 import '../../features/payroll/ui/payslip_detail_screen.dart';
 import '../../features/payroll/ui/payslips_screen.dart';
 import '../../features/performance/ui/performance_screen.dart';
+import '../../features/projects/ui/project_detail_screen.dart';
+import '../../features/projects/ui/projects_screen.dart';
 import '../../features/requests/data/helpdesk_models.dart';
 import '../../features/requests/ui/asset_request_screen.dart';
 import '../../features/requests/ui/day_off_work_screen.dart';
@@ -420,6 +422,28 @@ GoRouter buildRouter({
                       path: 'performance',
                       pageBuilder: (context, state) =>
                           _fadeSlidePage(state, const PerformanceScreen()),
+                    ),
+                  if (Modules.project)
+                    GoRoute(
+                      path: 'projects',
+                      pageBuilder: (context, state) =>
+                          _fadeSlidePage(state, const ProjectsScreen()),
+                      routes: [
+                        GoRoute(
+                          path: ':id',
+                          pageBuilder: (context, state) {
+                            final id =
+                                int.tryParse(
+                                  state.pathParameters['id'] ?? '',
+                                ) ??
+                                0;
+                            return _fadeSlidePage(
+                              state,
+                              ProjectDetailScreen(projectId: id),
+                            );
+                          },
+                        ),
+                      ],
                     ),
                 ],
               ),

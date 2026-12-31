@@ -77,6 +77,8 @@ final List<(String name, String path, Object? extra)> _shots = [
   ('payslip-detail', '/requests/payslips/42', null),
   ('home-on-leave-today', '/home', null),
   ('reimburse-receipt', '/requests/reimburse', null),
+  ('work-projects', '/me/projects', null),
+  ('work-project-detail', '/me/projects/7', null),
 ];
 
 class _PreviewLocationService implements LocationService {
@@ -103,6 +105,216 @@ ApiClient _buildPreviewApiClient() {
     InterceptorsWrapper(
       onRequest: (options, handler) {
         final path = options.path;
+        if (path == '/project/work-projects/') {
+          handler.resolve(
+            Response<Map<String, dynamic>>(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'portfolio': {'total': 3, 'active': 2, 'overdue': 1},
+                'statuses': [
+                  {'value': 'new', 'label': 'New'},
+                  {'value': 'in_progress', 'label': 'In Progress'},
+                  {'value': 'on_hold', 'label': 'On Hold'},
+                  {'value': 'completed', 'label': 'Completed'},
+                ],
+                'people': [
+                  {'id': 1, 'name': 'Nisha Prakash'},
+                  {'id': 2, 'name': 'Neha Gupta'},
+                  {'id': 3, 'name': 'Kartik Sharma'},
+                  {'id': 4, 'name': 'Harshmeet Singh'},
+                ],
+                'next_tasks': [
+                  {
+                    'id': 91,
+                    'title': 'Finalize Android v42 release',
+                    'status': 'in_progress',
+                    'status_label': 'In Progress',
+                    'end_date': '2026-12-31',
+                    'overdue': false,
+                    'project_id': 7,
+                    'project_title': 'Mobile v2 Rollout',
+                  },
+                  {
+                    'id': 94,
+                    'title': 'Audit payroll webhook retries',
+                    'status': 'to_do',
+                    'status_label': 'To Do',
+                    'end_date': '2027-01-04',
+                    'overdue': false,
+                    'project_id': 9,
+                    'project_title': 'Ops Reliability',
+                  },
+                ],
+                'projects': [
+                  {
+                    'id': 7,
+                    'title': 'Mobile v2 Rollout',
+                    'description':
+                        'Feature parity sprint for Attendance, Daily Work, and Projects.',
+                    'status': 'in_progress',
+                    'status_label': 'In Progress',
+                    'start_date': '2026-12-01',
+                    'end_date': '2027-01-15',
+                    'task_total': 8,
+                    'task_complete': 6,
+                    'progress': 75,
+                    'can_manage': true,
+                    'managers': [
+                      {'id': 1, 'name': 'Nisha Prakash'},
+                    ],
+                    'team_members': [
+                      {'id': 2, 'name': 'Neha Gupta'},
+                      {'id': 3, 'name': 'Kartik Sharma'},
+                      {'id': 4, 'name': 'Harshmeet Singh'},
+                    ],
+                  },
+                  {
+                    'id': 8,
+                    'title': 'Payroll Automation',
+                    'description':
+                        'One-tap payslip PDFs and automated transfer sheet checks.',
+                    'status': 'completed',
+                    'status_label': 'Completed',
+                    'start_date': '2026-11-10',
+                    'end_date': '2026-12-20',
+                    'task_total': 5,
+                    'task_complete': 5,
+                    'progress': 100,
+                    'can_manage': false,
+                    'managers': [
+                      {'id': 2, 'name': 'Neha Gupta'},
+                    ],
+                    'team_members': [
+                      {'id': 1, 'name': 'Nisha Prakash'},
+                    ],
+                  },
+                  {
+                    'id': 9,
+                    'title': 'Ops Reliability',
+                    'description':
+                        'Q1 server health alerts and zero-downtime deploys.',
+                    'status': 'in_progress',
+                    'status_label': 'In Progress',
+                    'start_date': '2026-12-15',
+                    'end_date': '2027-01-25',
+                    'task_total': 4,
+                    'task_complete': 1,
+                    'progress': 25,
+                    'can_manage': true,
+                    'managers': [
+                      {'id': 1, 'name': 'Nisha Prakash'},
+                    ],
+                    'team_members': [
+                      {'id': 3, 'name': 'Kartik Sharma'},
+                    ],
+                  },
+                ],
+              },
+            ),
+          );
+          return;
+        }
+        if (path == '/project/work-projects/7/') {
+          handler.resolve(
+            Response<Map<String, dynamic>>(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'project': {
+                  'id': 7,
+                  'title': 'Mobile v2 Rollout',
+                  'description':
+                      'Feature parity sprint for Attendance, Daily Work, and Projects.',
+                  'status': 'in_progress',
+                  'status_label': 'In Progress',
+                  'start_date': '2026-12-01',
+                  'end_date': '2027-01-15',
+                  'task_total': 8,
+                  'task_complete': 6,
+                  'progress': 75,
+                  'can_manage': true,
+                  'managers': [
+                    {'id': 1, 'name': 'Nisha Prakash'},
+                  ],
+                  'team_members': [
+                    {'id': 2, 'name': 'Neha Gupta'},
+                    {'id': 3, 'name': 'Kartik Sharma'},
+                    {'id': 4, 'name': 'Harshmeet Singh'},
+                  ],
+                },
+                'statuses': [
+                  {'value': 'new', 'label': 'New'},
+                  {'value': 'in_progress', 'label': 'In Progress'},
+                  {'value': 'on_hold', 'label': 'On Hold'},
+                  {'value': 'completed', 'label': 'Completed'},
+                ],
+                'task_statuses': [
+                  {'value': 'to_do', 'label': 'To Do'},
+                  {'value': 'in_progress', 'label': 'In Progress'},
+                  {'value': 'completed', 'label': 'Completed'},
+                ],
+                'can_manage': true,
+                'can_post': true,
+                'task_counts': {'total': 8, 'complete': 6, 'overdue': 1},
+                'task_progress': 75,
+                'tasks': [
+                  {
+                    'id': 91,
+                    'title': 'Finalize Android v42 release',
+                    'status': 'in_progress',
+                    'status_label': 'In Progress',
+                    'end_date': '2026-12-31',
+                    'overdue': false,
+                    'project_id': 7,
+                    'project_title': 'Mobile v2 Rollout',
+                  },
+                  {
+                    'id': 92,
+                    'title': 'Ship Work Projects mobile UI',
+                    'status': 'completed',
+                    'status_label': 'Completed',
+                    'end_date': '2026-12-30',
+                    'overdue': false,
+                    'project_id': 7,
+                    'project_title': 'Mobile v2 Rollout',
+                  },
+                ],
+                'people': [
+                  {'id': 1, 'name': 'Nisha Prakash'},
+                  {'id': 2, 'name': 'Neha Gupta'},
+                  {'id': 3, 'name': 'Kartik Sharma'},
+                  {'id': 4, 'name': 'Harshmeet Singh'},
+                ],
+                'colleagues': [
+                  {'id': 1, 'name': 'Nisha Prakash'},
+                  {'id': 2, 'name': 'Neha Gupta'},
+                  {'id': 3, 'name': 'Kartik Sharma'},
+                  {'id': 4, 'name': 'Harshmeet Singh'},
+                ],
+                'updates': [
+                  {
+                    'id': 501,
+                    'author_id': 2,
+                    'author_name': 'Neha Gupta',
+                    'note':
+                        'Work Projects REST endpoints are ready and tested across managers and team members.',
+                    'created_at': '2026-12-31T08:45:00Z',
+                  },
+                  {
+                    'id': 502,
+                    'author_id': 1,
+                    'author_name': 'Nisha Prakash',
+                    'note':
+                        'Mobile UI timeline feed, member stacks, and create/edit sheet integrated cleanly.',
+                    'created_at': '2026-12-31T07:20:00Z',
+                  },
+                ],
+              },
+            ),
+          );
+          return;
+        }
         if (path == '/helpdesk/support/') {
           if (options.path == '/attendance/web-time-review/') {
             handler.resolve(
