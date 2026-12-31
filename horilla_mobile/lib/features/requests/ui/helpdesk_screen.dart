@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/api/api_failure.dart';
+import '../../../core/auth/session.dart';
 import '../../../core/theme/tokens.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
@@ -18,6 +19,7 @@ import '../../../shared/widgets/empty_state_illustration.dart';
 import '../../../shared/widgets/error_state_card.dart';
 import '../../../shared/widgets/pressable.dart';
 import '../../../shared/widgets/toast.dart';
+import '../../employee/data/employee_api.dart';
 import '../data/helpdesk_api.dart';
 import '../data/helpdesk_models.dart';
 import 'helpdesk_widgets.dart';
@@ -773,7 +775,7 @@ class _RaiseTicketSheetState extends ConsumerState<_RaiseTicketSheet> {
     }
   }
 
-  Future<void> _pickAssignees() async {
+  Future<void> _pickAssignees(List<ColleagueOption> colleagues) async {
     HapticFeedback.selectionClick();
     final selected = await showModalBottomSheet<Set<int>>(
       context: context,
@@ -786,7 +788,7 @@ class _RaiseTicketSheetState extends ConsumerState<_RaiseTicketSheet> {
         ),
       ),
       builder: (_) => _AssigneeMultiPickerSheet(
-        colleagues: widget.inbox.colleagues,
+        colleagues: colleagues,
         initialSelected: _assigneeIds,
       ),
     );
@@ -839,7 +841,10 @@ class _RaiseTicketSheetState extends ConsumerState<_RaiseTicketSheet> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    final selectedColleagues = widget.inbox.colleagues
+    final colleagues = widget.inbox.colleagues.isNotEmpty
+        ? widget.inbox.colleagues
+        : _directoryColleagues(ref);
+    final selectedColleagues = colleagues
         .where((c) => _assigneeIds.contains(c.id))
         .toList();
 
@@ -930,23 +935,44 @@ class _RaiseTicketSheetState extends ConsumerState<_RaiseTicketSheet> {
                     : null,
                 onTap: _saving ? null : _pickDueDate,
               ),
-              if (widget.inbox.colleagues.isNotEmpty) ...[
-                const SizedBox(height: AppSpace.x12),
-                _SheetPickerTile(
-                  eyebrow: 'ASSIGN TO (OPTIONAL)',
-                  value: selectedColleagues.isEmpty
-                      ? null
-                      : selectedColleagues.map((c) => c.name).join(', '),
-                  placeholder: 'Default support contact',
-                  trailingIcon: Icons.group_add_outlined,
-                  onTap: _saving ? null : _pickAssignees,
-                ),
-                const SizedBox(height: AppSpace.x4),
-                Text(
-                  'Everyone you select must mark their part complete.',
-                  style: AppText.meta,
+              const SizedBox(height: AppSpace.x12),
+              _SheetPickerTile(
+                eyebrow: 'ASSIGN TO (CHOOSE 1 OR MORE · OPTIONAL)',
+                value: selectedColleagues.isEmpty
+                    ? null
+                    : selectedColleagues.map((c) => c.name).join(', '),
+                placeholder: colleagues.isEmpty
+                    ? 'Default support contact'
+                    : 'Default support contact',
+                trailingIcon: Icons.group_add_outlined,
+                onTap: _saving || colleagues.isEmpty
+                    ? null
+                    : () => _pickAssignees(colleagues),
+              ),
+              if (selectedColleagues.isNotEmpty) ...[
+                const SizedBox(height: AppSpace.x8),
+                Wrap(
+                  spacing: AppSpace.x6,
+                  runSpacing: AppSpace.x6,
+                  children: [
+                    for (final c in selectedColleagues)
+                      AppFilterChip(
+                        label: '${c.name} ×',
+                        selected: true,
+                        onTap: _saving
+                            ? () {}
+                            : () => setState(() => _assigneeIds.remove(c.id)),
+                      ),
+                  ],
                 ),
               ],
+              const SizedBox(height: AppSpace.x4),
+              Text(
+                colleagues.isEmpty
+                    ? 'Leave blank to send to default support, or wait for teammate list to load.'
+                    : 'Choose one or more teammates. Everyone selected must mark their part complete.',
+                style: AppText.meta,
+              ),
               const SizedBox(height: AppSpace.x12),
               AppInsetField(
                 label: 'Subject',
@@ -972,6 +998,15 @@ class _RaiseTicketSheetState extends ConsumerState<_RaiseTicketSheet> {
         ),
       ),
     );
+  }
+
+  List<ColleagueOption> _directoryColleagues(WidgetRef ref) {
+    final selfId = ref.watch(sessionProvider)?.user.id;
+    final entries = ref.watch(directoryProvider).value ?? const [];
+    return entries
+        .where((e) => e.id != selfId && e.fullName.trim().isNotEmpty)
+        .map((e) => ColleagueOption(id: e.id, name: e.fullName.trim()))
+        .toList(growable: false);
   }
 }
 

@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:eqourse_work/core/api/api_failure.dart';
 import 'package:eqourse_work/core/api/error_interceptor.dart';
+import 'package:eqourse_work/features/employee/data/employee_api.dart';
+import 'package:eqourse_work/features/employee/data/employee_models.dart';
 import 'package:eqourse_work/features/requests/data/helpdesk_api.dart';
 import 'package:eqourse_work/features/requests/data/helpdesk_models.dart';
 import 'package:eqourse_work/features/requests/ui/helpdesk_screen.dart';
@@ -470,5 +472,82 @@ void main() {
         findsOneWidget,
       );
     });
+
+    testWidgets(
+      'Raise a ticket shows Assign to via directory fallback and supports multiple assignees',
+      (tester) async {
+        final emptyColleaguesInbox = SupportInbox(
+          categories: _sampleInbox().categories,
+          priorities: _sampleInbox().priorities,
+          statuses: _sampleInbox().statuses,
+          colleagues: const [],
+          canViewCompany: false,
+          tickets: _sampleInbox().tickets,
+          assigned: _sampleInbox().assigned,
+          companyTickets: const [],
+        );
+        final api = _FakeHelpdeskApi(emptyColleaguesInbox);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              helpdeskApiProvider.overrideWithValue(api),
+              directoryProvider.overrideWith(
+                (ref) async => const [
+                  DirectoryEntry(
+                    id: 11,
+                    firstName: 'Kartik',
+                    lastName: 'Sharma',
+                  ),
+                  DirectoryEntry(
+                    id: 12,
+                    firstName: 'Harshmeet',
+                    lastName: 'Singh',
+                  ),
+                ],
+              ),
+            ],
+            child: const MaterialApp(home: ToastHost(child: HelpdeskScreen())),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('+ Raise'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('ASSIGN TO (CHOOSE 1 OR MORE · OPTIONAL)'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text('Choose a category'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Other support'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Default support contact'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Kartik Sharma').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Harshmeet Singh').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Done (2 selected)'));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Short summary of the issue'),
+          'Laptop onboarding kit',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Include steps, device, or dates…'),
+          'Need monitor and dock',
+        );
+        await tester.ensureVisible(find.text('Submit ticket'));
+        await tester.tap(find.text('Submit ticket'));
+        await tester.pumpAndSettle();
+
+        expect(api.createdPayloads.single['assignees'], [11, 12]);
+      },
+    );
   });
 }
